@@ -1,0 +1,42 @@
+# LO-FI.FM · Pip's Radio
+
+A pixel-art lo-fi radio with 11 generative stations, Pip the penguin, a studio where you jam with Pip, a record crate for saving songs, and share links.
+
+It is a static site with no build step and no server code. Everything runs in the browser.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `index.html` | The whole app (HTML, CSS and JS in one file) |
+| `manifest.webmanifest` | Lets phones install it as an app ("Add to Home Screen") |
+| `sw.js` | Service worker: offline play and fast reloads |
+| `icons/` | App icons (Pip) |
+| `og-image.png` | Preview image shown when a link is shared in iMessage, Discord, etc. |
+| `index-v*.html` | Older versions, kept locally and not deployed (see `.gitignore`) |
+
+## Hosting: GitHub Pages
+
+1. Push this folder to a GitHub repo (for example `lofi-fm`).
+2. Turn on Pages: **Settings → Pages → Deploy from branch → `main` / root**.
+3. The site goes live at `https://<user>.github.io/lofi-fm/`.
+
+After deploying, change the `og:image` tag in `index.html` to the full URL (`https://<user>.github.io/lofi-fm/og-image.png`). Link previews in iMessage and other apps need an absolute image URL.
+
+## Shipping an update
+
+1. Edit `index.html`.
+2. Bump `VERSION` in `sw.js`, for example `lofi-fm-v4` → `lofi-fm-v5`, so installed copies refresh.
+3. `git commit -am "update" && git push`. GitHub Pages republishes in about a minute.
+
+## Where saved data lives
+
+- Saved songs (the crate), studio loops, Pip's love count and settings live in each phone's `localStorage`. They stay on that device and browser.
+- **Sharing needs no server.** A share link has the whole song encoded after `#s=`. A radio song is a station plus a random seed, about 80 characters. A studio loop is its notes, usually a few hundred characters.
+- Tapes (recorded audio) stay in memory until the page is closed. Save or share them before closing.
+
+## Phone notes
+
+- iPhone: open the link in Safari, then **Share → Add to Home Screen** to get an app icon and fullscreen mode.
+- Android/Chrome: use **Install app** from the menu.
+- Audio starts after the first tap; browsers require a tap before playing sound. On iOS the app asks for "playback" audio so it plays even with the silent switch on.
