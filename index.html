@@ -170,7 +170,8 @@
 
   @media (max-width: 760px) {
     .deck { grid-template-columns: 1fr; }
-    .vol { margin-left: 0; width: 100%; }
+    .vol { margin-left: 0; flex: 1 1 170px; min-width: 170px; }
+    .vol input { flex: 1 1 0; min-width: 0; width: auto; }
     #eq { width: 120px; }
     .hud { font-size: 10px; }
   }
@@ -211,6 +212,8 @@
     .tvfoot { margin-top: 8px; }
     .knobs { display: none; }
     .transport button { flex: 1 1 auto; }
+    .transport #bTape { flex: 0 1 auto; }
+    .npl { display: none; }
     .stations { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .st.studio-st { grid-column: 1 / -1; }
     .studio { display: flex; flex-direction: column; padding: 12px 10px; }
@@ -285,6 +288,7 @@
       <button id="power"><kbd>Space</kbd>Power</button>
       <button id="prev" aria-label="Previous station">&#9664; Tune</button>
       <button id="next" aria-label="Next station">Tune &#9654;</button>
+      <button id="skip"><kbd>N</kbd>New song</button>
       <button id="auto"><kbd>A</kbd>Auto-DJ</button>
       <button id="bSave">&#9829; Save song</button>
       <button id="bTape">&#9679; Tape</button>
@@ -320,7 +324,7 @@
 
   <div class="keys" id="keysHint">
     <kbd>Space</kbd>power &nbsp; <kbd>&larr;</kbd><kbd>&rarr;</kbd>tune &nbsp; <kbd>1</kbd>&ndash;<kbd>0</kbd><kbd>&minus;</kbd>stations &nbsp;
-    <kbd>T</kbd>toss a fish &nbsp; <kbd>K</kbd>trick &nbsp; <kbd>D</kbd>next dance &nbsp; <kbd>A</kbd>auto-dj<br>
+    <kbd>T</kbd>toss a fish &nbsp; <kbd>K</kbd>trick &nbsp; <kbd>D</kbd>next dance &nbsp; <kbd>N</kbd>new song &nbsp; <kbd>A</kbd>auto-dj<br>
     click Pip for a trick &middot; click the ground to send Pip there &middot; click Pip's friend to say hi &middot; click the sky to play a note
   </div>
 </div>
@@ -557,8 +561,8 @@ function retire(s, when) {
   }
   setTimeout(() => { try { s.out.disconnect(); s.d.disconnect(); s.r.disconnect(); } catch (e) {} }, Math.max(0, when - AC.currentTime) * 1000 + 8000);
 }
-function applyFx(st, when) {
-  dly.delayTime.setTargetAtTime(60 / st.bpm * .75, when, .02);
+function applyFx(st, when, glide = .02) {
+  dly.delayTime.setTargetAtTime(60 / st.bpm * .75, when, glide);
   dlyFb.gain.setTargetAtTime(st.fx.fb, when, .05);
 }
 
@@ -719,7 +723,7 @@ const vel = ch => ch === 'x' ? 1 : ch === 'o' ? .6 : ch === '-' ? .35 : 0;
 function bassNote(tok, ch, nx) {
   const r = ch.r, tone = k => r + (((ch.n[k % ch.n.length] - r) % 12) + 12) % 12;
   switch (tok) {
-    case '5': return r + 7; case '8': return r + 12;
+    case '5': return r + (ch.f5 || 7); case '8': return r + 12;
     case 'a': return tone(1); case 'b': return tone(2); case 'c': return tone(3);
     case 'x': return nx.r + (nx.r > r ? -1 : 1);
     default: return r;
@@ -741,13 +745,129 @@ function makeMotif(st, rng = Math.random) {
 function mutate(m, st, rng = Math.random) { return m.map(n => rng() < .3 ? { ...n, deg: clamp(n.deg + [-1, 1, 2][(rng() * 3) | 0], 0, st.scale.length - 1) } : n); }
 const secOf = sb => sb < 4 ? 'intro' : sb < 20 ? 'main' : sb < 24 ? 'break' : 'drop';
 
+/* =====================================================================
+   COMPOSER (recipe 2) — a seed picks the chords, beat, bass, sounds, key, tempo and layout.
+   Recipe 1 = the original one-progression-per-station songs, still used for older saves and links.
+   FROZEN: changing these pools (or the order of rng draws in compose) changes everyone's saved songs.
+   To change the music, add a recipe 3 and leave this one alone.
+   ===================================================================== */
+const RECIPE = 2;
+const POOLS = [
+  { A: ['Dm9 G9 Cmaj9 Am9', 'Am9 Dm9 Fmaj9 Em7', 'Cmaj9 Em7 Fmaj9 Fm6'], B: ['Bbmaj9 Am7 Gm9 C9', 'Fmaj9 Fm6 Em7 A7b9', 'Am9 D9 Fmaj9 G9sus'],   // Sunset Mall
+    drums: ['x.....x...x.....|....x.......x...|x.x.x.x.x.x.x.x.', 'x..x......x.....|....x.......x..o|x.xxx.x.x.xxx.x.'],
+    bass: ['R.....R...5.....', 'R..R......8.5...'], comp: ['x.....x.........', '..x.......x.....'], lead: [['keys', 0], ['vibes', 0], ['bell', 0]] },
+  { A: ['Cmaj9 A7b9 Dm9 G9', 'Em7 A7b9 Dm9 G9', 'Fmaj7 Fm6 Em7 A7b9'], B: ['Am9 D9 Dm9 G9', 'Fmaj9 Bm7b5 E7b9 Am9'],                              // Rainy Window
+    drums: ['x.........x.....|....o.......x...|x...x.xxx...x.x.', 'o...o...o...o...|....x.......x...|x...x.x.x...x.x.'],
+    bass: ['R.......5.......', 'R...b...a...5...'], comp: ['..x...x.........', 'x.........x.....'], lead: [['vibes', 0], ['keys', 0], ['flute', 0]] },
+  { A: ['Cm9 Fm9 Cm9 G7b9', 'Abmaj7 G7b9 Cm9 Bb9', 'Fm9 Bb9 Ebmaj9 Cm9'], B: ['Abmaj9 Bb6 Cm9 Cm7', 'Fm9 Gm7 Abmaj9 G7b9'],                       // Midnight Tape
+    drums: ['x.....x.x..x....|....x.......x...|x.x.x.xxx.x.x.x.', 'x.x.......x.....|....x.......x...|x...x...x...x...'],
+    bass: ['R.....R.8..5....', 'R.R.......5.....'], comp: ['x.......x.......', 'x.....x.........'], lead: [['bell', 0], ['keys', 0], ['musicbox', 0]] },
+  { A: ['Gmaj9 E7b9 Am9 D9', 'Am9 D9 Bm7 E7b9', 'Cmaj7 Cm6 Bm7 E7b9'], B: ['Em9 A9 Am9 D9', 'Cmaj9 F9 Bm7 E7b9'],                                // Bossa Beach
+    drums: ['x.....x.x.....x.|x..x..x...x..x..|x.x.x.x.x.x.x.x.', 'x.....x.x.....x.|..x.x..x..x.x...|xoxoxoxoxoxoxoxo'],
+    bass: ['R.....5.5.....R.', 'R.......5.....R.'], comp: ['x.x..x..x.x..x..', '..x..x..x..x..x.'], lead: [['flute', 0], ['nylon', 0], ['vibes', 0]] },
+  { A: ['C G Am F', 'F G Em Am', 'Am Em F G'], B: ['F G Am C', 'Dm Am F G'],                                                                      // Pixel Arcade
+    drums: ['x...x...x...x...|....x.......x...|..x...x...x...x.', 'x..x..x.x..x..x.|....x.......x...|x.x.x.x.x.x.x.x.'],
+    bass: ['R.8.R.8.R.8.R.8.', 'R..R..R.5..5..8.'], seq: [[0, 1, 2, 1], [0, 2, 1, 2], [2, 1, 0, 1]], lead: [['chip', 0], ['bell', 0]] },
+  { A: ['Fmaj9 Em7 Dm9 Cmaj7', 'Cmaj7 Fmaj7 Em7 Am7', 'Am7 Fmaj9 Cmaj7 G6'], B: ['Fmaj7 Fm6 Cmaj7 A7b9', 'Dm9 G6 Em7 Am7'],                      // Snowy Cabin
+    drums: ['x.........x.....|........o.......|x...x...x...x...', 'x.....x.........|....o.......o...|..x...x...x...x.'],
+    bass: ['R...............', 'R.....5...8.....'], seq: [[0, 2, 1, 3, 2, 1], [0, 1, 2, 3], [3, 1, 2, 0]], lead: [['musicbox', 12], ['kalimba', 0], ['bell', 0]] },
+  { A: ['Bm9 Gmaj9 Dmaj9 A69', 'Gmaj9 Dmaj9 Em9 Bm9', 'Em9 F#m7 Gmaj9 A9sus'], B: ['Cmaj9 Gmaj9 Dmaj9 A69', 'F#m7 Bm9 Em9 A9sus'],              // Cosmic Drift
+    drums: ['x...............|........x.......|....x.......x...', 'x.....x.........|........x.....o.|..x...x...x...x.'],
+    bass: ['R...............', 'R.....R...5.....'], comp: ['..x.......x.....', '......x.......x.'], lead: [['flute', 0], ['bell', 0], ['bubble', 0]] },
+  { A: ['Fmaj7 G9 Em7 Am9', 'Dm9 G9 Cmaj9 A7b9', 'Fmaj9 Em7 Dm9 Cmaj9'], B: ['Fmaj7 Bm7b5 E7b9 Am9', 'Abmaj7 Bb9 Cmaj9 Am9'],                    // Ramen Alley
+    drums: ['x...x...x...x...|....x.......x...|..x...x...x...x.', 'x..x..x...x.....|....x.......x...|x.xxx.xxx.xxx.xx'],
+    bass: ['R.8.R.8.R.8.5.8.', 'R..R..8.5..5..8.'], comp: ['..x...x...x...x.', 'x..x..x.....x...'], lead: [['bell', 0], ['keys', 0], ['chip', 0]] },
+  { A: ['Dmaj9 C#m7 Bm9 Amaj7', 'F#m9 Dmaj9 Amaj7 E69', 'Amaj9 Dmaj9 Bm9 E9sus'], B: ['Bm9 E9sus C#m7 F#m9', 'Gmaj9 Dmaj9 F#m9 E69'],            // Coral Reef
+    drums: ['x...............|........x.......|..x...x...x...x.', 'x.........x.....|........o.......|x.......x.......'],
+    bass: ['R...............', 'R.....5...R.....'], seq: [[0, 2, 1, 3], [3, 2, 1, 0], [0, 1, 3, 2]], lead: [['bubble', 0], ['vibes', 0], ['flute', 0]] },
+  { A: ['Gadd9 Cadd9 Em7 D', 'Em7 Cadd9 Gadd9 D', 'Cadd9 D Bm7 Em7'], B: ['Am7 Cadd9 Gadd9 D', 'Em7 A9 Cadd9 D'],                                // Firefly Pond
+    drums: ['x.....x.x.......|....o.......o...|x.x.x.x.x.x.x.x.', 'x.......x.......|..o...o...o...o.|x...x...x...x...'],
+    bass: ['R.....5.R.......', 'R...5...8...5...'], comp: ['x..x..x.x..x..x.', 'x...x...x.x.x...'], seq: [[0, 2, 3, 1], [0, 1, 2, 3], [3, 2, 0, 1]], lead: [['kalimba', 0], ['flute', 0], ['nylon', 0]] },
+];
+const QUAL = { '': [0, 4, 7], m: [0, 3, 7], maj7: [0, 4, 7, 11], maj9: [4, 7, 11, 14], 7: [0, 4, 7, 10], 9: [4, 7, 10, 14], '7b9': [4, 7, 10, 13], '9sus': [5, 7, 10, 14],
+  6: [0, 4, 7, 9], 69: [4, 7, 9, 14], add9: [0, 4, 7, 14], m7: [0, 3, 7, 10], m9: [3, 7, 10, 14], m6: [0, 3, 7, 9], m7b5: [0, 3, 6, 10] };
+const NOTE_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+// four-block letters: i intro, m main, k breakdown, d drop / A or B part / + melody on. Slow stations hold chords twice as long, so their parts come in pairs.
+const FORMS = {
+  1: ['iA mA mA+ mB+ mA+ kA+ dB+ dA+', 'iA mA+ mB+ kB+ mA mA+ dB+ dA+', 'iA mA mB mA+ mB+ kA+ dA+ dA+'],
+  2: ['iA mA mA+ mA+ mB+ mB+ kA+ dA+', 'iA mA+ mB+ mB+ kA+ mA dB+ dB+'],
+};
+const TITLE_TAGS = [' (side b)', ' pt. 2', ' (late night version)', ' (slow dance)', ' again', ' (for pip)'];
+
+function parseChords(str, shift, center) {              // chord names -> smoothly voice-led chords near `center`
+  let prev = null;
+  return str.split(' ').map(sym => {
+    const m = sym.match(/^([A-G])([#b]?)(.*)$/), pc = (NOTE_PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + shift + 24) % 12;
+    const iv = QUAL[m[3]], pcs = iv.map(i => (pc + i) % 12).sort((a, b) => a - b);
+    let best = null, bc = 1e9;
+    for (let inv = 0; inv < pcs.length; inv++) for (let o = 3; o <= 5; o++) {
+      const v = []; let last = pcs[inv] + o * 12; v.push(last);
+      for (let k = 1; k < pcs.length; k++) { let x = pcs[(inv + k) % pcs.length] + o * 12; while (x <= last) x += 12; v.push(x); last = x; }
+      const avg = v.reduce((a, b) => a + b, 0) / v.length;
+      let cost = Math.abs(avg - center) * 2;
+      for (let k = 1; k < v.length; k++) if (v[k] - v[k - 1] < 2) cost += 4;          // avoid crunchy semitones
+      if (v[0] < 50) cost += (50 - v[0]) * 2;
+      if (prev) cost += v.reduce((a, x) => a + Math.min(...prev.map(p => Math.abs(p - x))), 0);
+      if (cost < bc) { bc = cost; best = v; }
+    }
+    prev = best;
+    return { n: best, r: pc + 36, f5: iv.includes(6) ? 6 : 7 };
+  });
+}
+function parseDrums(str, o) { const [k, s, h] = str.split('|'); return { k, s, h, o }; }
+function mkFill(d, kind) {
+  const put = (p, i, ch) => p[i] === '.' ? p.slice(0, i) + ch + p.slice(i + 1) : p;
+  if (kind === 0) return { ...d, k: put(d.k, 14, 'o') };
+  if (kind === 1) return { ...d, s: put(d.s, 14, 'o') };
+  return { ...d, s: put(put(d.s, 10, 'o'), 15, 'o') };
+}
+function compose(ci, seed) {
+  const base = STATIONS[ci], pool = POOLS[ci], rng = seeded(seed), idx = n => (rng() * n) | 0, pk = a => a[idx(a.length)];
+  const shift = pk([-3, -2, -1, 0, 0, 1, 2, 3]), bpm = base.bpm + pk([-4, -3, -2, 0, 0, 2, 3, 4]);
+  const all = base.prog.flatMap(c => c.n), center = all.reduce((a, b) => a + b, 0) / all.length + shift * .5;
+  const ai = idx(pool.A.length + 1), bi = idx(pool.B.length);
+  const A = ai === 0 ? base.prog.map(c => ({ n: c.n.map(x => x + shift), r: c.r + shift < 35 ? c.r + shift + 12 : c.r + shift })) : parseChords(pool.A[ai - 1], shift, center);
+  const B = parseChords(pool.B[bi], shift, center);
+  const grooves = [base.drums, ...pool.drums.map(d => parseDrums(d, base.drums.o))], di = idx(grooves.length), d2 = rng() < .5 ? di : (di + 1) % grooves.length;
+  const basses = [base.bass, ...pool.bass], b1 = idx(basses.length), b2 = rng() < .5 ? b1 : (b1 + 1) % basses.length;
+  const seq = pool.seq ? pk(pool.seq) : null;
+  const comps = pool.comp ? [null, ...pool.comp] : [null], c1 = idx(comps.length), c2 = rng() < .5 ? c1 : (c1 + 1) % comps.length;
+  const layersFor = ck => base.layers.map(L => L.type === 'comp' && comps[ck] ? { ...L, pat: comps[ck] } : L.type === 'arp' && seq ? { ...L, seq } : L);
+  const [inst, oct] = pk(pool.lead);
+  const st = Object.assign({}, base, { bpm, prog: A, scale: base.scale.map(x => x + shift), lead: { ...base.lead, inst, oct, dens: base.lead.dens * pk([.85, 1, 1.2]) },
+    drums: grooves[di], fill: mkFill(grooves[di], idx(3)), bass: basses[b1], layers: layersFor(c1) });
+  st.B = { drums: grooves[d2], fill: mkFill(grooves[d2], idx(3)), bass: basses[b2], layers: layersFor(c2) };
+  const mA = makeMotif(st, rng), mB = makeMotif(st, rng), mA2 = mutate(mA, st, rng);
+  const bpc = base.bpc || 1, blocks = pk(FORMS[bpc]).split(' ');
+  st.bars = []; let part = '', pos = 0;
+  blocks.forEach(tok => {
+    if (tok[1] !== part) { part = tok[1]; pos = 0; }
+    const sec = { i: 'intro', m: 'main', k: 'break', d: 'drop' }[tok[0]], P = part === 'B' ? B : A;
+    for (let j = 0; j < 4; j++, pos++) st.bars.push({ sec, part, ch: P[((pos / bpc) | 0) % P.length], start: pos % bpc === 0, motif: tok[2] ? (part === 'B' ? mB : sec === 'drop' ? mA2 : mA) : null });
+  });
+  st.title = pk(base.titles) + (rng() < .4 ? pk(TITLE_TAGS) : '');
+  st.sig = [ai, bi, di, b1, c1, inst, shift, bpm].join('.'); st.ai = ai; st.di = di; st.rng = rng;
+  return st;
+}
+function fitNote(m, ch, d) {                             // nudge melody notes that would rub against the chord
+  const tones = ch.n.concat(ch.r).map(x => x % 12), has = x => tones.includes(((x % 12) + 12) % 12);
+  if (has(m) || d < 2) return m;
+  if (has(m - 1)) return m - 1;
+  if (has(m + 1)) return m + 1;
+  return m;
+}
+const songSt = () => S.song || STATIONS[S.ci];
+
 function scheduleBar(b, t) {
-  const st = effStation(S.ci), s = sess, beat = 60 / st.bpm, step = beat / 4;
-  const sb = b % 32, sec = st.studio ? 'jam' : secOf(sb);
-  if (!st.studio && sb === 0) newSong(st, t);
-  if (!st.studio && (sb === 12 || sb === 24)) S.motif = mutate(S.motif, st, S.rng);
-  const bpc = st.bpc || 1, chI = Math.floor(b / bpc) % st.prog.length, ch = st.prog[chI], nx = st.prog[(chI + 1) % st.prog.length];
-  const chordStart = b % bpc === 0, sw = st.swing || 0;
+  const sb = b % 32;
+  if (!STATIONS[S.ci].studio && sb === 0) { newSong(STATIONS[S.ci], t); applyFx(songSt(), t, 1.2); }
+  const st = S.song || effStation(S.ci), s = sess, beat = 60 / st.bpm, step = beat / 4;
+  const BR = S.song ? st.bars[sb] : null, P = BR && BR.part === 'B' ? st.B : st;
+  const sec = st.studio ? 'jam' : BR ? BR.sec : secOf(sb);
+  if (!st.studio && !BR && (sb === 12 || sb === 24)) S.motif = mutate(S.motif, st, S.rng);
+  const bpc = st.bpc || 1, chI = Math.floor(b / bpc) % st.prog.length;
+  const ch = BR ? BR.ch : st.prog[chI], nx = BR ? st.bars[(sb + bpc) % 32].ch : st.prog[(chI + 1) % st.prog.length];
+  const chordStart = BR ? BR.start : b % bpc === 0, sw = st.swing || 0;
   const T = i => t + i * step + (i % 4 === 2 ? sw * step * 2 : 0) + (i % 2 === 1 ? sw * step : 0);
   const hum = () => .85 + Math.random() * .15;
   const ev = [];
@@ -755,7 +875,7 @@ function scheduleBar(b, t) {
   // drums
   const kicksOn = sec === 'main' || sec === 'drop' || sec === 'jam';
   const hatsOn = sec !== 'break' && (sec !== 'intro' || sb >= 2);
-  const D = st.drums ? ((sb % 4 === 3 && st.fill) ? st.fill : st.drums) : null;
+  const D = P.drums ? ((sb % 4 === 3 && P.fill) ? P.fill : P.drums) : null;
   if (D) for (let i = 0; i < 16; i++) {
     if (kicksOn) {
       const k = vel(D.k[i]); if (k) DRUM.kick(s, T(i), k * hum(), st.kit);
@@ -764,8 +884,8 @@ function scheduleBar(b, t) {
     if (hatsOn) { const h = vel(D.h[i]); if (h) DRUM.hat(s, T(i), h * hum() * (sec === 'intro' ? .6 : 1), st.kit, !!(D.o && D.o[i] === 'x')); }
   }
   // bass
-  if (st.bass && (sec !== 'intro' || sb >= 2)) {
-    const bp = sec === 'break' ? 'R...............' : st.bass, toks = [];
+  if (P.bass && (sec !== 'intro' || sb >= 2)) {
+    const bp = sec === 'break' ? 'R...............' : P.bass, toks = [];
     for (let i = 0; i < 16; i++) if (bp[i] !== '.') toks.push(i);
     toks.forEach((i, j) => {
       const nI = j + 1 < toks.length ? toks[j + 1] : 16, d = Math.min(nI - i, st.bassMax || 16);
@@ -773,7 +893,7 @@ function scheduleBar(b, t) {
     });
   }
   // harmony layers
-  for (const L of (st.layers || [])) {
+  for (const L of (P.layers || [])) {
     if (L.type === 'comp') {
       const hits = []; for (let i = 0; i < 16; i++) if (L.pat[i] !== '.') hits.push(i);
       hits.forEach((i, j) => {
@@ -793,14 +913,15 @@ function scheduleBar(b, t) {
     }
   }
   // lead melody
-  const leadOn = sec === 'drop' || sec === 'break' || (sec === 'main' && sb >= 8);
-  if (st.lead && leadOn && S.motif) {
+  const motif = BR ? BR.motif : (sec === 'drop' || sec === 'break' || (sec === 'main' && sb >= 8)) ? S.motif : null;
+  if (st.lead && motif) {
     const half = sb % 2;
-    for (const n of S.motif) {
+    for (const n of motif) {
       if ((n.s >> 4) !== half) continue;
       if (sec === 'break' && n.s % 8 !== 0 && S.rng() < .5) continue;
       const tt = T(n.s % 16);
-      INST[st.lead.inst](s, tt, st.scale[n.deg] + (st.lead.oct || 0), n.d * step * .9, (st.lead.vel || 1) * hum() * (sec === 'break' ? .75 : 1), rand(-.25, .25));
+      const m0 = st.scale[n.deg];
+      INST[st.lead.inst](s, tt, (BR ? fitNote(m0, ch, n.d) : m0) + (st.lead.oct || 0), n.d * step * .9, (st.lead.vel || 1) * hum() * (sec === 'break' ? .75 : 1), rand(-.25, .25));
       ev.push({ t: tt, k: 'note' });
     }
   }
@@ -822,22 +943,40 @@ function scheduler() {
   while (S.nextBar < AC.currentTime + ahead) {
     if (autoDJ && !STATIONS[S.ci].studio && S.bar > 2 && S.bar % 32 === 0) autoSwitch();
     scheduleBar(S.bar, S.nextBar);
-    S.nextBar += 240 / STATIONS[S.ci].bpm; S.bar++;
+    S.nextBar += 240 / songSt().bpm; S.bar++;
   }
 }
-function newSong(st, t, seed) {           // every radio song comes from a seed, so it can be saved and replayed exactly
-  S.seed = seed != null ? Math.abs(seed | 0) : ((Math.random() * 2147483646) | 0) + 1;
-  S.rng = seeded(S.seed);
-  S.motif = makeMotif(st, S.rng);
-  S.title = st.titles[(S.rng() * st.titles.length) | 0];
-  Q.push({ t, k: 'title', text: S.title, ci: S.ci, seed: S.seed }); Q.sort((a, z) => a.t - z.t);
+const newSeed = () => ((Math.random() * 2147483646) | 0) + 1;
+const lastSong = {};                      // per station, so back-to-back songs never share chords or a beat
+function newSong(st, t, seed, ver) {      // every radio song comes from a seed + recipe number, so it can be saved and replayed
+  S.seed = seed != null ? Math.abs(seed | 0) : newSeed();
+  S.ver = seed != null ? (ver || 1) : RECIPE;
+  if (S.ver === 1) {
+    S.song = null; S.rng = seeded(S.seed);
+    S.motif = makeMotif(st, S.rng);
+    S.title = st.titles[(S.rng() * st.titles.length) | 0];
+  } else {
+    let g = compose(S.ci, S.seed); const last = lastSong[S.ci];
+    if (seed == null && last) for (let k = 0; k < 20 && (g.ai === last.ai || g.di === last.di || g.title === last.title); k++) { S.seed = newSeed(); g = compose(S.ci, S.seed); }
+    lastSong[S.ci] = g;
+    S.song = g; S.rng = g.rng; S.motif = null; S.title = g.title;
+  }
+  Q.push({ t, k: 'title', text: S.title, ci: S.ci, seed: S.seed, bpm: songSt().bpm }); Q.sort((a, z) => a.t - z.t);
 }
-function startStation(i, when, seed) {
+function startStation(i, when, seed, ver) {
   const st = STATIONS[i];
   if (sess) retire(sess, when);
   sess = mkSess(st); applyFx(st, when);
   S.ci = i; S.bar = 2; S.nextBar = when;
-  if (st.lead) newSong(st, when, seed); else { S.motif = null; S.seed = null; pushTitle(when); }
+  if (st.lead) newSong(st, when, seed, ver); else { S.song = null; S.motif = null; S.seed = null; pushTitle(when); }
+  applyFx(songSt(), when);
+}
+function skipSong() {                     // fresh song, same station
+  if (STATIONS[V.ci].studio) { toast('In the Studio, you make the songs'); return; }
+  if (!playing) { startFromOverlay(); return; }
+  const when = AC.currentTime + .06;
+  Q.length = 0; startStation(V.ci, when); B.lastT = when;
+  toast(`Next up: ${S.title}`); radioBlip();
 }
 function autoSwitch() {
   let i = (S.ci + 1) % N; if (STATIONS[i].studio) i = (i + 1) % N;
@@ -845,13 +984,13 @@ function autoSwitch() {
   startStation(i, when);
   Q.push({ t: when, k: 'scene', ci: i }); Q.sort((a, z) => a.t - z.t);
 }
-function tune(i, quiet, seed) {
+function tune(i, quiet, seed, ver) {
   i = ((i % N) + N) % N;
   if (i === V.ci && i === S.ci && seed == null) return;
   if (AC) {
     const when = AC.currentTime + .06;
-    Q.length = 0; startStation(i, when, seed); B.lastT = when;
-  } else { S.ci = i; S.pendingSeed = seed; }
+    Q.length = 0; startStation(i, when, seed, ver); B.lastT = when;
+  } else { S.ci = i; S.pendingSeed = seed; S.pendingVer = ver; }
   showScene(i);
   if (!quiet) radioBlip();
 }
@@ -1823,7 +1962,7 @@ function handleEv(e) {
   else if (e.k === 'pipsay') { studio.say = e.text; updDoing(); }
   else if (e.k === 'note') onNote();
   else if (e.k === 'scene') showScene(e.ci);
-  else if (e.k === 'title') { setNP(e.text, e.ci); mediaMeta(e.text, e.ci); if (crateNow && crateNow.seed != null && crateNow.seed !== e.seed) { crateNow = null; renderCrate(); } }
+  else if (e.k === 'title') { setNP(e.text, e.ci, e.bpm); mediaMeta(e.text, e.ci); if (crateNow && crateNow.seed != null && crateNow.seed !== e.seed) { crateNow = null; renderCrate(); } }
 }
 
 /* =====================================================================
@@ -1845,9 +1984,9 @@ function showScene(i) {
   toast(st.studio ? "Pip's Studio · you play!" : `${st.freq} FM · ${st.name}`);
   document.title = `${st.name} · LO-FI.FM`;
 }
-function setNP(text, ci) {
+function setNP(text, ci, bpm) {
   const st = STATIONS[ci ?? V.ci];
-  $('np').innerHTML = `Now playing: <b>${text}</b> &mdash; ${st.name} &middot; ${st.vibe}`;
+  $('np').innerHTML = `<span class="npl">Now playing: </span><b>${text}</b> &mdash; ${st.name} &middot; ${st.vibe}${bpm ? ` &middot; ${bpm} bpm` : ''}`;
 }
 let toastT = 0;
 function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1900); }
@@ -2184,8 +2323,8 @@ function saveCurrent() {
     crate.unshift(e); crateNow = { id: e.id };
   } else {
     if (!playing || S.seed == null) { toast('Turn the radio on, then save a song you like'); return; }
-    if (crate.some(x => x.type === 'radio' && x.ci === S.ci && x.seed === S.seed)) { toast('Already in the crate'); return; }
-    const e = { id: Date.now(), type: 'radio', ci: S.ci, seed: S.seed, name: S.title, at: Date.now() };
+    if (crate.some(x => x.type === 'radio' && x.ci === S.ci && x.seed === S.seed && (x.v || 1) === S.ver)) { toast('Already in the crate'); return; }
+    const e = { id: Date.now(), type: 'radio', v: S.ver, ci: S.ci, seed: S.seed, name: S.title, at: Date.now() };
     crate.unshift(e); crateNow = { id: e.id, seed: e.seed };
   }
   saveCrate();
@@ -2198,8 +2337,8 @@ function saveCurrent() {
 function playEntry(e) {
   if (e.type === 'radio') {
     crateNow = { id: e.id, seed: e.seed };
-    if (!AC) { S.ci = e.ci; S.pendingSeed = e.seed; if (V.ci !== e.ci) showScene(e.ci); power(true); }
-    else { if (!playing) power(true); tune(e.ci, false, e.seed); }
+    if (!AC) { S.ci = e.ci; S.pendingSeed = e.seed; S.pendingVer = e.v || 1; if (V.ci !== e.ci) showScene(e.ci); power(true); }
+    else { if (!playing) power(true); tune(e.ci, false, e.seed, e.v || 1); }
   } else {
     crateNow = { id: e.id };
     studio.layers = unpackLayers(cleanLayers(e.layers)); studio.style = STYLES[e.style] ? e.style : 'chill';
@@ -2234,7 +2373,7 @@ function renderCrate() {
 const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
 function shareCode(e) {
-  const o = e.type === 'radio' ? { v: 1, t: 'r', c: e.ci, s: e.seed, n: e.name } : { v: 1, t: 's', n: e.name, y: e.style, l: e.layers };
+  const o = e.type === 'radio' ? { v: e.v || 1, t: 'r', c: e.ci, s: e.seed, n: e.name } : { v: 1, t: 's', n: e.name, y: e.style, l: e.layers };
   return b64e(JSON.stringify(o));
 }
 async function shareEntry(e) {
@@ -2246,7 +2385,7 @@ function readShared() {
   const m = location.hash.match(/[#&]s=([A-Za-z0-9_-]+)/); if (!m) return null;
   try {
     const o = JSON.parse(b64d(m[1])), now = Date.now();
-    if (o.t === 'r' && STATIONS[o.c] && !STATIONS[o.c].studio) return { id: now, type: 'radio', ci: o.c | 0, seed: Math.abs(o.s | 0), name: String(o.n || 'a song').slice(0, 60), at: now };
+    if (o.t === 'r' && STATIONS[o.c] && !STATIONS[o.c].studio) return { id: now, type: 'radio', v: o.v === 2 ? 2 : 1, ci: o.c | 0, seed: Math.abs(o.s | 0), name: String(o.n || 'a song').slice(0, 60), at: now };
     if (o.t === 's') { const l = cleanLayers(o.l); if (l.length) return { id: now, type: 'studio', name: String(o.n || 'a jam').slice(0, 60), style: STYLES[o.y] ? o.y : 'chill', layers: l, at: now }; }
   } catch (err) {}
   return null;
@@ -2355,7 +2494,7 @@ function power(on) {
     unlockMobileAudio();
     if (!AC) {
       initAudio();
-      startStation(S.ci, AC.currentTime + .12, S.pendingSeed); S.pendingSeed = null; B.lastT = S.nextBar;
+      startStation(S.ci, AC.currentTime + .12, S.pendingSeed, S.pendingVer); S.pendingSeed = null; B.lastT = S.nextBar;
       timer = setInterval(scheduler, 80);
     } else AC.resume();
     setVol(true);
@@ -2394,6 +2533,7 @@ function nextDance() {
 $('power').addEventListener('click', () => playing ? power(false) : startFromOverlay());
 $('overlay').addEventListener('click', startFromOverlay);
 $('bSave').addEventListener('click', saveCurrent);
+$('skip').addEventListener('click', skipSong);
 $('bTape').addEventListener('click', toggleTape);
 $('prev').addEventListener('click', () => tune(V.ci - 1));
 $('next').addEventListener('click', () => tune(V.ci + 1));
@@ -2415,7 +2555,7 @@ cv.addEventListener('click', e => {
   }
   if (y > fy - 34 && sc.studio) { burst(x, y, 6, 'spark'); return; }
   if (y > fy - 34) { goTo(x, () => { if (playing) danceNow(); else setAct('sleep'); }); return; }
-  const st = STATIONS[S.ci], idx = clamp(Math.floor((1 - y / (fy - 34)) * st.scale.length), 0, st.scale.length - 1);
+  const st = songSt(), idx = clamp(Math.floor((1 - y / (fy - 34)) * st.scale.length), 0, st.scale.length - 1);
   if (AC && playing) INST.bell(ui, AC.currentTime + .01, st.scale[idx] + 12, .8, .9);
   burst(x, y, 10, 'spark');
 });
@@ -2437,6 +2577,7 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'KeyK') doTrick();
   else if (e.code === 'KeyD') nextDance();
   else if (e.code === 'KeyA') toggleAuto();
+  else if (e.code === 'KeyN') skipSong();
 });
 window.addEventListener('keyup', e => { if (e.code in KEYMAP) noteOff('k' + e.code); });
 window.addEventListener('blur', () => releaseAll());
@@ -2450,7 +2591,7 @@ renderCrate(); checkShared(); clearTimeout(toastT); $('toast').classList.remove(
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
 requestAnimationFrame(frame);
 
-window.__lofi = { S, B, V, pet, Q, errs, parts, tune, power, tossFish, doTrick, nextDance, STATIONS, SCENES, studio, noteOn, noteOff, pipSolo, toggleRec, crate, saveCurrent, shareCode, readShared, playEntry, toggleTape,
+window.__lofi = { S, B, V, pet, Q, errs, parts, tune, power, tossFish, doTrick, nextDance, STATIONS, SCENES, studio, noteOn, noteOff, pipSolo, toggleRec, crate, saveCurrent, compose, skipSong, shareCode, readShared, playEntry, toggleTape,
   get playing() { return playing; }, get AC() { return AC; }, get fish() { return fish; }, get analyser() { return analyser; } };
 })();
 </script>

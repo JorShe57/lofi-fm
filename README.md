@@ -29,6 +29,15 @@ After deploying, change the `og:image` tag in `index.html` to the full URL (`htt
 2. Bump `VERSION` in `sw.js`, for example `lofi-fm-v4` → `lofi-fm-v5`, so installed copies refresh.
 3. `git commit -am "update" && git push`. GitHub Pages republishes in about a minute.
 
+## Changing the music
+
+A saved radio song is only a station, a seed and a recipe number, so the code has to rebuild the same notes from them forever.
+
+- Recipe 1: the original songs (one chord progression per station). Saves and links without a recipe number use it.
+- Recipe 2: `compose()` and `POOLS` in `index.html`. The seed picks chords, beat, bass, instruments, key, tempo and layout.
+
+Don't edit the pools or the order of random draws in an existing recipe, or everyone's saved songs will change. Add a recipe 3 instead.
+
 ## Where saved data lives
 
 - Saved songs (the crate), studio loops, Pip's love count and settings live in each phone's `localStorage`. They stay on that device and browser.
