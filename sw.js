@@ -1,6 +1,6 @@
 // LO-FI.FM service worker: makes the app installable and playable offline.
 // Bump VERSION on every deploy so phones pick up the new build.
-const VERSION = 'lofi-fm-v7';
+const VERSION = 'lofi-fm-v8';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

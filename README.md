@@ -50,3 +50,7 @@ Don't edit the pools or the order of random draws in an existing recipe, or ever
 - iPhone: open the link in Safari, then **Share → Add to Home Screen** to get an app icon and fullscreen mode.
 - Android/Chrome: use **Install app** from the menu.
 - Audio starts after the first tap; browsers require a tap before playing sound. On iOS the app asks for "playback" audio so it plays even with the silent switch on.
+
+## Graphics
+
+The scene is 320 x 180 pixel art. `present()` samples an oversized painting once per art pixel, so edges stay hard, then enlarges it by a whole number. Use `R()` for boxes and `pat()` for sprites. Keep it pixel art: no smooth vector look.
