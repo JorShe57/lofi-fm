@@ -62,5 +62,6 @@ Add the new station at the **end** of `STATIONS`, `SCENES`, `CAST`, `POOLS3` and
 
 - `SCENES[i].friend` is the character who lives there. `spots` are the four places guests stand.
 - `CAST[i]` holds a character's name, personality (`trait`, lines, favorite `moves`, walking `pace`, dance size `amp`) and music (`inst`, `role`, `reg` = lowest note, `part` = a two-bar rhythm where digits are steps up the current chord and `-` holds). `DUOS` holds lines two friends trade.
+- `chat(ci, text)` makes a character talk: it fills the panel and shows a speech bubble above them (`placeBubble()`), one speaker at a time.
 - `gangPlays()` adds guests on top of any song without using its random draws, so saved songs don't change.
 - While a character is a guest, `AWAY` is true: their draw function should skip bulky props and must not call `spawn()`.

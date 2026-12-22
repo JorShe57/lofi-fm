@@ -72,6 +72,16 @@
     transition: opacity .25s, transform .25s;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .say {                                                 /* speech bubble: placeBubble() keeps it above whoever is talking */
+    --px: clamp(2px, .32vw, 3px); position: absolute; left: 0; top: 0; width: max-content; max-width: min(46%, 270px); padding: 6px 9px; pointer-events: none;
+    background: #fff; color: #17111c; font-size: clamp(10px, 1.35vw, 14px); font-weight: 600; line-height: 1.3; text-align: center; overflow-wrap: break-word;
+    box-shadow: 0 calc(-1 * var(--px)) 0 #fff, 0 var(--px) 0 var(--c, var(--hot)); opacity: 0; transition: opacity .16s;
+  }
+  .say.on { opacity: 1; }
+  .say::before { content: ''; position: absolute; inset: 0 calc(-1 * var(--px)); background: #fff; z-index: -1; }
+  .say { isolation: isolate; }
+  .say i { position: absolute; top: 100%; left: var(--tail, 50%); width: calc(4 * var(--px)); height: calc(2 * var(--px)); margin-left: calc(-2 * var(--px)); background: #fff; }
+  .say i::after { content: ''; position: absolute; left: var(--px); top: 100%; width: calc(2 * var(--px)); height: calc(1.5 * var(--px)); background: #fff; }
   .overlay {
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
     background: rgba(5,3,8,.6); cursor: pointer; text-align: center;
@@ -274,6 +284,7 @@
         <div class="sec" id="hudSec">Standby</div>
       </div>
       <div class="toast" id="toast"></div>
+      <div class="say" id="say" aria-hidden="true"><span></span><i></i></div>
       <div class="overlay" id="overlay">
         <div class="pwr">&#x23FB;</div>
         <div class="big" id="ovBig">Press power to tune in</div>
@@ -2649,7 +2660,7 @@ function frame() {
       R(0, ((t * 400) % H), W, 6, 'rgba(255,255,255,.15)');
       V.trans -= dt;
     }
-    present(); drawEQ();
+    present(); placeBubble(); drawEQ();
   } catch (e) { errs.push(String(e && e.stack || e)); }
   requestAnimationFrame(frame);
 }
@@ -3396,7 +3407,20 @@ const guestOf = ci => guests.find(g => g.ci === ci && g.act !== 'leave');
 const staying = () => guests.filter(g => g.act !== 'leave');
 const visible = () => guests.filter(g => g.ci !== V.ci);     // at their own station a guest is simply the host
 const friendOf = ci => SCENES[ci].friend;
-function chat(ci, text) { const el = $('chat'); el.innerHTML = '<b></b> <span></span>'; el.firstChild.textContent = CAST[ci].short + ':'; el.lastChild.textContent = text; el.style.setProperty('--c', STATIONS[ci].accent); }
+function chat(ci, text) { const el = $('chat'); el.innerHTML = '<b></b> <span></span>'; el.firstChild.textContent = CAST[ci].short + ':'; el.lastChild.textContent = text; el.style.setProperty('--c', STATIONS[ci].accent); speak(ci, text); }
+const bubble = { ci: -1, until: 0 };                     // one speaker at a time, so bubbles never pile up
+function speak(ci, text) {
+  const el = $('say'); el.firstChild.textContent = text; el.style.setProperty('--c', STATIONS[ci].accent);
+  bubble.ci = ci; bubble.at = V.ci; bubble.until = performance.now() + 2200 + text.length * 45;
+}
+function placeBubble() {                                 // every frame: sit just above the speaker, stay on screen, point the tail at them
+  const el = $('say'), host = bubble.ci === V.ci, g = host ? null : guests.find(q => q.ci === bubble.ci);
+  if (bubble.ci >= 0 && !el.classList.contains('on') && $('toast').classList.contains('show') && cv.clientWidth < 620) { bubble.until = Math.max(bubble.until, performance.now() + 2600); if (V.ci === bubble.at && playing) return; }   // small screens: wait for the pop-up to clear
+  if (bubble.ci < 0 || !playing || V.ci !== bubble.at || performance.now() > bubble.until || !(host || g)) { if (bubble.ci >= 0) { el.classList.remove('on'); bubble.ci = -1; } return; }
+  const f = friendOf(bubble.ci), k = cv.clientWidth / W, w = el.offsetWidth, h = el.offsetHeight, x = (host ? f.x : g.x) * k, head = (host ? f.y(V.t) - f.hh : guestFloor() - headTop(bubble.ci)) * k;
+  const left = clamp(x - w / 2, 8, W * k - w - 8), top = Math.max(8, head - h - Math.max(9, 5 * k));
+  el.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`; el.style.setProperty('--tail', clamp(x - left, 12, w - 12) + 'px'); el.classList.add('on');
+}
 function guestSay(g, text) { g.icon = pick([NOTE1, NOTE2, HEART]); g.iconT = 2.4; chat(g.ci, text || pick(CAST[g.ci].says)); }
 function freeSpot(g) {
   const taken = visible().filter(o => o !== g && o.act !== 'leave').map(o => o.spot), sp = SC().spots;
@@ -3497,7 +3521,7 @@ function drawGuest(g, t) {
   if ((sc.float || V.ci === 6) && g.ci !== 6 && g.ci !== 8) {                 // visitors need a bubble helmet in space and under water
     const hy = Math.min(y - headTop(g.ci) + 9, y - 11); c.fillStyle = 'rgba(190,235,255,.14)'; c.beginPath(); c.arc(x, hy, 12, 0, 6.3); c.fill(); c.strokeStyle = 'rgba(215,245,255,.7)'; c.lineWidth = 1; c.stroke(); R(x + 4, hy - 8, 3, 1, '#fff'); R(x + 7, hy - 6, 1, 2, '#fff');
   }
-  if (g.iconT > 0 && g.icon) { const by = Math.max(24, y - headTop(g.ci) - 15), bx = clamp(x - 5, 2, W - 14); R(bx, by, 12, 10, '#fff'); R(bx + 1, by - 1, 10, 12, '#fff'); R(bx + 4, by + 11, 3, 1, '#fff'); R(bx + 5, by + 12, 1, 1, '#fff'); pat(bx + 3, by + 2, g.icon, { a: g.icon === HEART ? '#ff4f7b' : '#5b3fa0', b: '#ffd1df' }); }
+  if (g.iconT > 0 && g.icon && bubble.ci !== g.ci) { const by = Math.max(24, y - headTop(g.ci) - 15), bx = clamp(x - 5, 2, W - 14); R(bx, by, 12, 10, '#fff'); R(bx + 1, by - 1, 10, 12, '#fff'); R(bx + 4, by + 11, 3, 1, '#fff'); R(bx + 5, by + 12, 1, 1, '#fff'); pat(bx + 3, by + 2, g.icon, { a: g.icon === HEART ? '#ff4f7b' : '#5b3fa0', b: '#ffd1df' }); }
 }
 const headTop = ci => [38, 14, 30, 15, 36, 27, 42, 31, 28, 15, 30, 34, 29, 26, 24, 39, 32][ci] || 30;
 const clearOf = x => { const f = SC().friend, near = Math.abs(f.y(V.t) - SC().floor(V.t)) < 14; return Math.min(99, near ? Math.abs(f.x - x) : 99, ...visible().map(g => Math.abs(g.tx - x))); };
@@ -3546,7 +3570,7 @@ if (!ARTIFACT && 'serviceWorker' in navigator && (location.protocol === 'https:'
 requestAnimationFrame(frame);
 
 window.__lofi = { S, B, V, pet, Q, errs, parts, tune, power, tossFish, doTrick, nextDance, STATIONS, SCENES, studio, noteOn, noteOff, pipSolo, toggleRec, crate, saveCurrent, compose, compose3, POOLS3, swingStep, nearestStep, skipSong, shareCode, readShared, parseCode, playEntry, shareEntry,
-  computePose, CAST, DUOS, harmonize, guests, invite, surpriseGuest, everyoneHome, portraits, stepCi, ORDER, riff, addPasted, toggleTape, get playing() { return playing; }, get AC() { return AC; }, get fish() { return fish; }, get analyser() { return analyser; } };
+  computePose, CAST, DUOS, speak, bubble, harmonize, guests, invite, surpriseGuest, everyoneHome, portraits, stepCi, ORDER, riff, addPasted, toggleTape, get playing() { return playing; }, get AC() { return AC; }, get fish() { return fish; }, get analyser() { return analyser; } };
 })();
 </script>
 </body>
