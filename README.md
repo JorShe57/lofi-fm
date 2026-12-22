@@ -35,8 +35,9 @@ A saved radio song is only a station, a seed and a recipe number, so the code ha
 
 - Recipe 1: the original songs (one chord progression per station). Saves and links without a recipe number use it.
 - Recipe 2: `compose()` and `POOLS` in `index.html`. The seed picks chords, beat, bass, instruments, key, tempo and layout.
+- Recipe 3 (current): `compose3()`, `POOLS3`, `CELLS`, `FORMS3` and `scheduleBar3()`. Drums, bass and chord hits are written together as one groove, swing uses exact ratios, melodies are four-bar phrases, and `MIX3` holds measured levels per station.
 
-Don't edit the pools or the order of random draws in an existing recipe, or everyone's saved songs will change. Add a recipe 3 instead.
+Don't edit the pools or the order of random draws in an existing recipe, or everyone's saved songs will change. Add a recipe 4 instead.
 
 ## Where saved data lives
 

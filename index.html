@@ -500,7 +500,7 @@ function effStation(i) { const st = STATIONS[i]; return st.studio ? Object.assig
 /* =====================================================================
    AUDIO ENGINE (no noise beds — everything you hear is music)
    ===================================================================== */
-let AC = null, master, dly, dlyFb, revIn, analyser, outTap, noiseBuf, pulseWave, ui, stBus, sess = null, timer = null;
+let AC = null, master, dly, dlyFb, revIn, analyser, outTap, hatBuf, noiseBuf, pulseWave, ui, stBus, sess = null, timer = null;
 let playing = false, autoDJ = false;
 const Q = [];                                  // visual events, synced to audio clock
 const S = { ci: 0, bar: 0, nextBar: 0, motif: null, title: '' };
@@ -534,6 +534,8 @@ function initAudio() {
   noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
   const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
 
+  hatBuf = AC.createBuffer(1, (AC.sampleRate * .3) | 0, AC.sampleRate);          // metallic hat: six clashing square waves, the 808 recipe
+  const hd = hatBuf.getChannelData(0); for (let i = 0; i < hd.length; i++) { let x = 0; for (const f of [2053, 3042, 3696, 5229, 5400, 8001]) x += Math.sin(2 * Math.PI * f * i / AC.sampleRate) > 0 ? 1 : -1; hd[i] = x / 6; }
   const K = 32, re = new Float32Array(K), im = new Float32Array(K);
   for (let k = 1; k < K; k++) re[k] = 2 / (k * Math.PI) * Math.sin(k * Math.PI * .25);
   pulseWave = AC.createPeriodicWave(re, im);
@@ -542,7 +544,7 @@ function initAudio() {
   ui.out.gain.value = .7; ui.d.gain.value = .25; ui.r.gain.value = .4;
   ui.out.connect(master); ui.d.connect(dly); ui.r.connect(revIn);
   stBus = { out: AC.createGain(), d: AC.createGain(), r: AC.createGain() };
-  stBus.out.gain.value = 1; stBus.d.gain.value = .3; stBus.r.gain.value = .35;
+  stBus.out.gain.value = 1.9; stBus.d.gain.value = .5; stBus.r.gain.value = .6;
   stBus.out.connect(master); stBus.d.connect(dly); stBus.r.connect(revIn);
 }
 function setVol(slow) {
@@ -553,6 +555,7 @@ function mkSess(st) {
   const s = { out: AC.createGain(), d: AC.createGain(), r: AC.createGain() };
   s.out.gain.value = 1; s.d.gain.value = st.fx.d; s.r.gain.value = st.fx.r;
   s.out.connect(master); s.d.connect(dly); s.r.connect(revIn);
+  s.mus = AC.createGain(); s.mus.connect(s.out);
   return s;
 }
 function retire(s, when) {
@@ -562,7 +565,7 @@ function retire(s, when) {
   setTimeout(() => { try { s.out.disconnect(); s.d.disconnect(); s.r.disconnect(); } catch (e) {} }, Math.max(0, when - AC.currentTime) * 1000 + 8000);
 }
 function applyFx(st, when, glide = .02) {
-  dly.delayTime.setTargetAtTime(60 / st.bpm * .75, when, glide);
+  dly.delayTime.setTargetAtTime(60 / st.bpm * (st.studio || (st.v === 3 && st.sw) ? 1 : .75), when, glide);   // swung songs echo on whole beats so repeats stay on the grid
   dlyFb.gain.setTargetAtTime(st.fx.fb, when, .05);
 }
 
@@ -617,9 +620,9 @@ const INST = {
     osc('sine', f, t, stop).connect(g); const g2 = vca(t, .015 * v, .002, 0, 0, t + .003, .1); osc('sine', f * 4, t, stop).connect(g2); g2.connect(g);
     g.connect(trem); out(trem, s, .25, .4, pan);
   },
-  pad(s, t, m, dur, v) {                 // slow warm pad
+  pad(s, t, m, dur, v, pan, att = 1.2) { // slow warm pad
     const f = fq(m), stop = t + dur + 5;
-    const g = vca(t, .022 * v, 1.2, 1, 0, t + dur, .8);
+    const g = vca(t, .022 * v, att, 1, 0, t + dur, .8);
     const lp = lpf(850, .6);
     const a = osc('sawtooth', f, t, stop), b = osc('sawtooth', f, t, stop); a.detune.value = -7; b.detune.value = 7;
     a.connect(lp); b.connect(lp); lp.connect(g); out(g, s, .12, .65, rand(-.3, .3));
@@ -657,6 +660,10 @@ const INST = {
     const lp = lpf(650); lp.frequency.setTargetAtTime(260, t, .1);
     osc('triangle', f, t, stop).connect(lp); osc('sine', f, t, stop).connect(lp); lp.connect(g); out(g, s);
   },
+  bassTop(s, t, m, dur, v) {             // quiet octave above the bass so phone speakers can carry the bassline
+    const f = fq(m) * 2, stop = t + dur + .6, g = vca(t, .075 * v, .006, .4, .2, t + dur, .05), lp = lpf(900);
+    osc('triangle', f, t, stop).connect(lp); lp.connect(g); out(g, s);
+  },
   sub(s, t, m, dur, v) {
     const f = fq(m), stop = t + dur + 2;
     const g = vca(t, .34 * v, .05, .8, .8, t + dur, .25); osc('sine', f, t, stop).connect(g); out(g, s);
@@ -681,6 +688,27 @@ const INST = {
 };
 
 const DRUM = {
+  // recipe 3 kit: a kick with a knock small speakers can play, a backbeat you can feel, and hats you can follow. Short hits only, no noise beds.
+  kick3(s, t, v, kit) {
+    const chip = kit === 'chip', soft = kit !== 'boom' && !chip, g = AC.createGain(), o = AC.createOscillator();
+    o.type = chip ? 'triangle' : 'sine'; o.frequency.setValueAtTime(soft ? 120 : 150, t); o.frequency.exponentialRampToValueAtTime(soft ? 46 : 48, t + .08);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((soft ? .5 : .68) * v, t + .002); g.gain.setTargetAtTime(0, t + .015, soft ? .07 : .08);
+    o.connect(g); g.connect(s.out); o.start(t); o.stop(t + .6);
+    const k = vca(t, (soft ? .07 : .12) * v, .001, 0, 0, t + .002, .014); osc('triangle', soft ? 260 : 330, t, t + .12).connect(k); k.connect(s.out);
+  },
+  snare3(s, t, v, kit) {
+    const P = { boom: [205, .34, .055, 1700, .3, .045, .14], chip: [270, .26, .04, 2300, .22, .03, .05], brush: [230, .13, .04, 2100, .2, .06, .2], bossa: [430, .17, .028, 1500, .06, .015, .15], soft: [240, .15, .05, 1500, .12, .04, .3], dub: [330, .24, .04, 1500, .14, .03, .25] }[kit] || [215, .3, .05, 1600, .2, .04, .15];
+    const o = AC.createOscillator(); o.type = kit === 'bossa' ? 'triangle' : 'sine'; o.frequency.setValueAtTime(P[0] * 1.25, t); o.frequency.exponentialRampToValueAtTime(P[0] * .85, t + .06);
+    const g = vca(t, P[1] * v, .001, 0, 0, t + .004, P[2]); o.connect(g); out(g, s, kit === 'dub' ? .5 : 0, P[6]); o.start(t); o.stop(t + .4);
+    const n = AC.createBufferSource(); n.buffer = noiseBuf; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = P[3]; bp.Q.value = .9;
+    const gn = vca(t, P[4] * v, .001, 0, 0, t + .003, P[5]); n.connect(bp); bp.connect(gn); out(gn, s, 0, P[6]); n.start(t, .1); n.stop(t + .35);
+  },
+  hat3(s, t, v, kit) {
+    if (kit === 'soft') { const g = vca(t, .05 * v, .001, 0, 0, t + .002, .06); osc('sine', 3136, t, t + .4).connect(g); osc('sine', 4699, t, t + .4).connect(g); out(g, s, 0, .25); return; }
+    const n = AC.createBufferSource(); n.buffer = hatBuf; const bp = AC.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = kit === 'bossa' ? 4600 : 5400; bp.Q.value = .8;
+    const g = vca(t, { boom: .2, chip: .15, brush: .2, bossa: .13, dub: .16 }[kit] * v, .001, 0, 0, t + .002, { boom: .016, chip: .01, brush: .04, bossa: .014, dub: .02 }[kit]);
+    n.connect(bp); bp.connect(g); out(g, s, kit === 'dub' ? .15 : 0, .04); n.start(t); n.stop(t + .3);
+  },
   kick(s, t, v, kit) {
     const chip = kit === 'chip', soft = kit === 'soft' || kit === 'dub' || kit === 'bossa' || kit === 'brush';
     const o = AC.createOscillator(); o.type = chip ? 'square' : 'sine';
@@ -751,7 +779,7 @@ const secOf = sb => sb < 4 ? 'intro' : sb < 20 ? 'main' : sb < 24 ? 'break' : 'd
    FROZEN: changing these pools (or the order of rng draws in compose) changes everyone's saved songs.
    To change the music, add a recipe 3 and leave this one alone.
    ===================================================================== */
-const RECIPE = 2;
+const RECIPE = 3;
 const POOLS = [
   { A: ['Dm9 G9 Cmaj9 Am9', 'Am9 Dm9 Fmaj9 Em7', 'Cmaj9 Em7 Fmaj9 Fm6'], B: ['Bbmaj9 Am7 Gm9 C9', 'Fmaj9 Fm6 Em7 A7b9', 'Am9 D9 Fmaj9 G9sus'],   // Sunset Mall
     drums: ['x.....x...x.....|....x.......x...|x.x.x.x.x.x.x.x.', 'x..x......x.....|....x.......x..o|x.xxx.x.x.xxx.x.'],
@@ -856,11 +884,224 @@ function fitNote(m, ch, d) {                             // nudge melody notes t
   if (has(m + 1)) return m + 1;
   return m;
 }
+/* =====================================================================
+   COMPOSER (recipe 3) — rhythm first.
+   A groove is ONE idea: kick, snare, hats, bass and chord hits are written together on a 16-step grid, so they always lock.
+   The seed picks the groove, chords, melody, key, tempo, lead sound and layout, but never mixes parts from different grooves.
+   sw: [8, r] swings 8th notes, [16, r] swings 16ths; r = share of the pair taken by the first note (1/2 straight, 2/3 triplet). 0 = straight.
+   FROZEN once released, like recipes 1 and 2: saved songs depend on it.
+   ===================================================================== */
+const G3 = (k, s, h, b, c, lift) => ({ k, s, h, b, c, lift: lift || h });
+const POOLS3 = [
+  { sw: [16, .58], cells: 'even', duck: .28, lead: ['keys', 'keys', 'keys', 'vibes', 'bell'],                                   // Sunset Mall
+    A: ['', '', 'Dm9 G9 Cmaj9 Am9', 'Am9 Dm9 Fmaj9 Em7', 'Cmaj9 Em7 Fmaj9 Fm6'], B: ['Bbmaj9 Am7 Gm9 C9', 'Fmaj9 Fm6 Em7 A7b9', 'Am9 D9 Fmaj9 G9sus'],
+    g: [G3('x.........x.....', '....x.......x...', 'x.x.x.x.x.x.x.x.', 'R.........R...5.', 'x.............o.', 'x.xox.x.x.xox.x.'),
+        G3('x.....x...x.....', '....x.......x...', 'x.x.x.x.x.x.x.x.', 'R.....R...5.....', 'x.....x.........', 'x.xox.x.x.xox.xo'),
+        G3('x..o......x.....', '....x.......x...', 'x.xox.x.x.x.x.x.', 'R..R......5.....', 'x.........o.....', 'x.xox.x.x.xox.x.')] },
+  { sw: [8, 2 / 3], cells: 'even', duck: .12, lead: ['vibes', 'vibes', 'vibes', 'keys', 'flute'],                              // Rainy Window
+    A: ['', '', 'Cmaj9 A7b9 Dm9 G9', 'Em7 A7b9 Dm9 G9', 'Fmaj7 Fm6 Em7 A7b9'], B: ['Am9 D9 Dm9 G9', 'Fmaj9 Bm7b5 E7b9 Am9'],
+    g: [G3('x.......x.......', '....x.......x...', 'x...x.x.x...x.x.', 'R...a...5...x...', 'x.....x.........'),
+        G3('x.....o.x.......', '....x.......x...', 'x...x.x.x...x.x.', 'R.....5.R...x...', 'x.......x.......'),
+        G3('x.........x.....', '....x.......x...', 'x.x.x.x.x.x.x.x.', 'R.........5.....', 'x.....x.........')] },
+  { sw: [16, .6], cells: 'even', duck: .3, lead: ['bell', 'bell', 'bell', 'keys', 'vibes'],                                    // Midnight Tape
+    A: ['', '', 'Cm9 Fm9 Cm9 G7b9', 'Abmaj7 G7b9 Cm9 Bb9', 'Fm9 Bb9 Ebmaj9 Cm9'], B: ['Abmaj9 Bb6 Cm9 Cm7', 'Fm9 Gm7 Abmaj9 G7b9'],
+    g: [G3('x......x.x......', '....x.......x...', 'x.x.x.x.x.x.x.x.', 'R......R.R......', 'x...............', 'x.x.x.xox.x.x.xo'),
+        G3('x.......x.x.....', '....x.......x...', 'x.x.x.x.x.x.x.x.', 'R.......R.5.....', 'x.......x.......', 'x.xox.x.x.xox.x.'),
+        G3('x..o......x.....', '....x.......x...', 'x.xox.x.x.x.x.x.', 'R..R......R.....', 'x.........x.....', 'x.xox.x.x.xox.xo')] },
+  { sw: 0, cells: 'synco', duck: .1, lead: ['flute', 'flute', 'flute', 'nylon', 'vibes'],                                      // Bossa Beach: rim = bossa clave (3-3-4-3-3)
+    A: ['', '', 'Gmaj9 E7b9 Am9 D9', 'Am9 D9 Bm7 E7b9', 'Cmaj7 Cm6 Bm7 E7b9'], B: ['Em9 A9 Am9 D9', 'Cmaj9 F9 Bm7 E7b9'],
+    g: [G3('x.....x.x.....x.', 'x..x..x...x..x..', 'xoxoxoxoxoxoxoxo', 'R.....5.5.....R.', 'x..x..x...x..x..'),
+        G3('x.....o.x.....o.', 'x..x..x...x.x...', 'xoxoxoxoxoxoxoxo', 'R.....5.R.....5.', 'x..x..x...x.x...'),
+        G3('x.....x.x.....x.', 'x..x..x...x..x..', 'x.x.x.x.x.x.x.x.', 'R.....5.5.....R.', 'x.....x...x.....', 'xoxoxoxoxoxoxoxo')] },
+  { sw: 0, cells: 'synco', duck: .3, lead: ['chip', 'chip', 'chip', 'bell'],                                                   // Pixel Arcade
+    A: ['', '', 'C G Am F', 'F G Em Am', 'Am Em F G'], B: ['F G Am C', 'Dm Am F G'],
+    g: [G3('x.......x.x.....', '....x.......x...', 'x.x.x.x.x.x.x.x.', 'R.......R.R.8...', '', 'xoxoxoxoxoxoxoxo'),
+        G3('x...x...x...x...', '....x.......x...', '..x...x...x...x.', 'R.8.R.8.R.8.R.8.', '', 'x.x.x.x.x.x.x.x.'),
+        G3('x..x..x.x..x..x.', '....x.......x...', 'x.x.x.x.x.x.x.x.', 'R..R..R.R..R..8.', '')], seq: [[0, 1, 2, 1], [0, 2, 1, 2]] },
+  { sw: 0, cells: 'even', duck: .1, lead: ['musicbox', 'musicbox', 'musicbox', 'kalimba', 'bell'], oct: { musicbox: 12 },      // Snowy Cabin
+    A: ['', '', 'Fmaj9 Em7 Dm9 Cmaj7', 'Cmaj7 Fmaj7 Em7 Am7', 'Am7 Fmaj9 Cmaj7 G6'], B: ['Fmaj7 Fm6 Cmaj7 A7b9', 'Dm9 G6 Em7 Am7'],
+    g: [G3('x.......x.......', '....o.......x...', '..x...x...x...x.', 'R.......5.......', '', 'x.x.x.x.x.x.x.x.'),
+        G3('x.........x.....', '....x.......x...', '..x...x...x...x.', 'R.........5.....', '', 'x.x.x.x.x.x.x.x.'),
+        G3('x.....x.........', '........x.......', 'x...x...x...x...', 'R.....5.........', '', 'x.x.x.x.x.x.x.x.')], seq: [[0, 2, 1, 3], [0, 1, 2, 3], [3, 1, 2, 0]] },
+  { sw: 0, cells: 'slow', duck: .25, lead: ['flute', 'flute', 'flute', 'bell', 'bubble'],                                      // Cosmic Drift
+    A: ['', '', 'Bm9 Gmaj9 Dmaj9 A69', 'Gmaj9 Dmaj9 Em9 Bm9', 'Em9 F#m7 Gmaj9 A9sus'], B: ['Cmaj9 Gmaj9 Dmaj9 A69', 'F#m7 Bm9 Em9 A9sus'],
+    g: [G3('x.......x.......', '........x.......', '..x...x...x...x.', 'R.......R.5.....', '....x.......x...'),
+        G3('x.....x.........', '........x.......', '..x...x...x...x.', 'R.....R.........', '..x...x...x...x.'),
+        G3('x...x...x...x...', '........x.......', '..x...x...x...x.', 'R...R...5...R...', '....x.......x...')] },
+  { sw: 0, cells: 'synco', duck: .28, lead: ['bell', 'bell', 'keys', 'keys', 'vibes'],                                         // Ramen Alley
+    A: ['', 'Fmaj7 G9 Em7 Am9', 'Fmaj7 G9 Em7 Am9', 'Dm9 G9 Cmaj9 A7b9', 'Fmaj9 Em7 Dm9 Cmaj9'], B: ['Fmaj7 Bm7b5 E7b9 Am9', 'Abmaj7 Bb9 Cmaj9 Am9'],
+    g: [G3('x.....x...x.....', '....x.......x...', 'xoxoxoxoxoxoxoxo', 'R.....R...5...8.', 'x.....x.........'),
+        G3('x...x...x...x...', '....x.......x...', '..x...x...x...x.', 'R.8.R.8.R.8.R.8.', 'x.....x.......x.', 'xox.xox.xox.xox.'),
+        G3('x..x..x...x.....', '....x.......x...', 'xoxoxoxoxoxoxoxo', 'R..R..8...5.....', 'x..x..x.........')] },
+  { sw: 0, cells: 'slow', duck: .18, lead: ['bubble', 'bubble', 'bubble', 'vibes', 'flute'],                                   // Coral Reef
+    A: ['', '', 'Dmaj9 C#m7 Bm9 Amaj7', 'F#m9 Dmaj9 Amaj7 E69', 'Amaj9 Dmaj9 Bm9 E9sus'], B: ['Bm9 E9sus C#m7 F#m9', 'Gmaj9 Dmaj9 F#m9 E69'],
+    g: [G3('x.......x.......', '........x.......', '....x.......x...', 'R.......5.......', '', '..x...x...x...x.'),
+        G3('x.........x.....', '....o.......x...', '..x...x...x...x.', 'R.........5.....', ''),
+        G3('x.....x.........', '........x.......', '..x...x...x...x.', 'R.....8.........', '')], seq: [[0, 2, 1, 3], [3, 2, 1, 0], [0, 1, 3, 2]] },
+  { sw: 0, cells: 'synco', duck: .1, lead: ['kalimba', 'kalimba', 'kalimba', 'flute', 'nylon'],                                // Firefly Pond
+    A: ['', '', 'Gadd9 Cadd9 Em7 D', 'Em7 Cadd9 Gadd9 D', 'Cadd9 D Bm7 Em7'], B: ['Am7 Cadd9 Gadd9 D', 'Em7 A9 Cadd9 D'],
+    g: [G3('x.......x.......', '....x.......x...', 'x.x.x.x.x.x.x.x.', 'R.......5.......', 'x...x.x.x...x.x.', 'xoxoxoxoxoxoxoxo'),
+        G3('x.....x...x.....', '....x.......x...', 'x.x.x.x.x.x.x.x.', 'R.....5...8.....', 'x.....x...x...x.', 'xoxoxoxoxoxoxoxo'),
+        G3('x..x..x.........', '........x.......', 'x.xox.x.x.x.x.x.', 'R..R..5.........', 'x..x..x...x...x.', 'xoxoxoxoxoxoxoxo')], seq: [[0, 2, 3, 1], [0, 1, 2, 3]] },
+];
+// melody rhythm: one-bar cells (x = note, - = hold, . = rest). A phrase is 4 bars: call, reply, call again, landing.
+const CELLS = {
+  even:  { a: ['x---x-x-x---....', '....x-x-x-------', 'x-x-x---..x-x---', '..x-x-x-----....'], b: ['..x-x---x-------', 'x-----x-x---....', '....x---x-x-----'], c: ['x-------........', '..x-x---------..', 'x-x-x-----------'] },
+  synco: { a: ['x--x--x-----....', 'x--x--x---x-----', '..x-x--x--------', 'x-x-x--x--x---..'], b: ['..x-x---x-------', 'x-----x---x-----', 'x--x----x-------'], c: ['x-------........', 'x--x--x---------', '..x-x---------..'] },
+  slow:  { a: ['x-------x-------', 'x-----x---------', '....x---x-------'], b: ['........x---x---', 'x-----------....', '....x-------x---'], c: ['x-----------....', 'x-----x---------', 'x---x-----------'] },
+};
+const FORMS3 = {                                         // 12 blocks x 4 bars = 48 bars
+  1: ['iA mA mA+ mA+ mB+ mB+ kA mA+ mA+ dB+ dA+ dA+', 'iA mA+ mA mB+ mB+ mA+ kB kA+ dA+ dA+ dB+ dA+', 'iA mA mB mA+ mA+ mB+ kA+ mA mA+ dB+ dB+ dA+'],
+  2: ['iA mA mA+ mA+ mB+ mB+ kA kA+ dA+ dA+ dB+ dB+', 'iA mA+ mB+ mB+ mA mA+ kA kA+ dB+ dB+ dA+ dA+'],
+};
+const LAG = { flute: .036, sub: .024, round: .007, keys: .004, bubble: .004, pad: .15 };   // measured: how late each sound is heard, so start it that much earlier
+const LEADV = { keys: .85, bell: 1.25, musicbox: 1.35, vibes: 1.3, kalimba: 1.05, flute: .95, nylon: 1, chip: 1, bubble: 1.05 };
+function swingStep(i, sw) {                              // exact position of 16th-step i once swung
+  if (!sw) return i;
+  const [unit, r] = sw;
+  if (unit === 16) return i % 2 ? i - 1 + 2 * r : i;
+  const p = i % 4; return i - p + (p <= 2 ? p * 2 * r : 4 * r + (p - 2) * (2 - 2 * r));
+}
+function nearestStep(x, sw) { let best = Math.round(x), d = 1e9; for (let q = Math.floor(x) - 1; q <= Math.ceil(x) + 1; q++) if (q >= 0) { const e = Math.abs(swingStep(q, sw) - x); if (e < d) { d = e; best = q; } } return best; }
+function voiceChords(str, shift, center) {               // smooth voice leading, close or drop-2 spacing, no semitone crunch
+  let prev = null;
+  return str.split(' ').map(sym => {
+    const m = sym.match(/^([A-G])([#b]?)(.*)$/), pc = (NOTE_PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + shift + 24) % 12, iv = QUAL[m[3]];
+    const pcs = iv.map(i => (pc + i) % 12).sort((a, b) => a - b); let best = null, bc = 1e9;
+    for (let inv = 0; inv < pcs.length; inv++) for (let o = 3; o <= 5; o++) for (let drop = 0; drop < (pcs.length > 3 ? 2 : 1); drop++) {
+      let v = [pcs[inv] + o * 12];
+      for (let k = 1; k < pcs.length; k++) { let x = pcs[(inv + k) % pcs.length] + o * 12; while (x <= v[k - 1]) x += 12; v.push(x); }
+      if (drop) { v[v.length - 2] -= 12; v.sort((a, b) => a - b); }
+      let cost = Math.abs(v.reduce((a, b) => a + b, 0) / v.length - center) * 2 + drop;
+      for (let a = 0; a < v.length; a++) for (let b = a + 1; b < v.length; b++) { const g = v[b] - v[a]; if (g === 1) cost += 14; else if (g === 13) cost += 8; }
+      if (v[0] < 50) cost += (50 - v[0]) * 3;
+      if (v[v.length - 1] > 71) cost += (v[v.length - 1] - 71) * 3;
+      if (prev) cost += v.reduce((a, x) => a + Math.min(...prev.map(p => Math.abs(p - x))), 0) * .8;
+      if (cost < bc) { bc = cost; best = v; }
+    }
+    prev = best; return { n: best, r: pc + 36, f5: iv.includes(6) ? 6 : 7 };
+  });
+}
+function readCell(str) { const o = []; for (let i = 0; i < 16; i++) if (str[i] === 'x') { let d = 1; while (str[i + d] === '-') d++; o.push({ s: i, d }); } return o; }
+function makePhrase(kind, nDeg, rng) {                   // rhythm A B A C; bar 3 repeats bar 1's shape moved a step, bar 4 lands
+  const pk = a => a[(rng() * a.length) | 0], C = CELLS[kind], a = readCell(pk(C.a)), b = readCell(pk(C.b)), c2 = readCell(pk(C.c));
+  let deg = 2 + ((rng() * 3) | 0), dir = rng() < .6 ? 1 : -1;
+  const walk = cell => cell.map((n, i) => {
+    if (i || rng() < .5) { deg += dir * pk([1, 1, 1, 2]); if (rng() < .35) dir = -dir; if (deg >= nDeg - 1) { deg = nDeg - 2; dir = -1; } if (deg < 0) { deg = 1; dir = 1; } }
+    return { ...n, deg };
+  });
+  const p1 = walk(a), p2 = walk(b), mv = pk([0, -1, 1]), p3 = p1.map(n => ({ ...n, deg: clamp(n.deg + mv, 0, nDeg - 1) }));
+  deg = p3[p3.length - 1].deg; dir = deg > 3 ? -1 : 1;
+  return [p1, p2, p3, walk(c2)];
+}
+function tuneBar(notes, ch, scale, landing) {            // strong or long notes sit on the chord; quick ones may pass through
+  const tones = ch.n.concat(ch.r).map(x => ((x % 12) + 12) % 12), core = landing ? [0, 3, 4, ch.f5 || 7].map(i => (ch.r + i) % 12).filter(p => tones.includes(p)) : tones;
+  return notes.map((n, i) => {
+    let m = scale[n.deg]; const last = landing && i === notes.length - 1, set = last && core.length ? core : tones;
+    if (last || n.s % 8 === 0 || n.d >= 3) { for (let k = 0; k < 7; k++) { if (set.includes((m - k + 120) % 12)) { m -= k; break; } if (set.includes((m + k) % 12)) { m += k; break; } } }
+    else if (!tones.includes(m % 12)) { if (tones.includes((m + 11) % 12)) m -= 1; else if (tones.includes((m + 1) % 12)) m += 1; }
+    return { s: n.s, d: n.d, m };
+  });
+}
+const MIX3 = [{ k: 0.87, s: 1.32, h: 1.63, b: 0.51, m: 1.54, l: 3.8 }, { k: 1.22, s: 2.15, h: 0.91, b: 0.55, m: 1.54, l: 3.72 }, { k: 0.96, s: 1.43, h: 1.74, b: 0.52, m: 1.62, l: 4.63 }, { k: 0.9, s: 2.05, h: 2.19, b: 0.47, m: 2.07, l: 4.25 }, { k: 0.72, s: 1.78, h: 2.44, b: 0.75, m: 8.93, l: 5.56 }, { k: 1.09, s: 2.31, h: 1.26, b: 0.52, m: 3.56, l: 4.62 }, { k: 1.01, s: 2.42, h: 2.27, b: 0.52, m: 2.61, l: 3.27 }, { k: 0.64, s: 1.23, h: 1.5, b: 0.45, m: 1.74, l: 3.63 }, { k: 1.1, s: 1.88, h: 2.8, b: 0.53, m: 3.6, l: 3.34 }, { k: 0.99, s: 4.06, h: 2.18, b: 0.52, m: 2.26, l: 3.97 }];   // measured per-station levels: kick, snare, hats, bass, chords, lead
+function compose3(ci, seed) {
+  const base = STATIONS[ci], pool = POOLS3[ci], rng = seeded(seed), idx = n => (rng() * n) | 0, pk = a => a[idx(a.length)];
+  const shift = pk([-2, -1, 0, 0, 1, 2]), bpm = base.bpm + pk([-2, 0, 0, 2]), bpc = base.bpc || 1;
+  const all = base.prog.flatMap(c => c.n), center = all.reduce((a, b) => a + b, 0) / all.length + shift;
+  const ai = idx(pool.A.length), A = pool.A[ai] ? voiceChords(pool.A[ai], shift, center) : base.prog.map(c => ({ n: c.n.map(x => x + shift), r: c.r + shift < 35 ? c.r + shift + 12 : c.r + shift }));
+  const Bs = pool.B.map(b => voiceChords(b, shift, center)), flow = (x, y) => [5, 1, 11, 2, 10].includes((((y.r - x.r) % 12) + 12) % 12) ? 1 : 0;
+  const best = Math.max(...Bs.map(b => flow(A[3], b[0]) + 2 * flow(b[3], A[0]))), B = pk(Bs.filter(b => flow(A[3], b[0]) + 2 * flow(b[3], A[0]) === best));   // the B part that leads back home best
+  const gi = idx(pool.g.length), groove = pool.g[gi], inst = pk(pool.lead), seq = pool.seq ? pk(pool.seq) : null, scale = base.scale.map(x => x + shift);
+  const phA = makePhrase(pool.cells, scale.length, rng), phB = makePhrase(pool.cells, scale.length, rng), endA = makePhrase(pool.cells, scale.length, rng)[3];
+  const st = Object.assign({}, base, { v: 3, bpm, mix: MIX3[ci], sw: pool.sw, groove, duck: pool.duck, scale, lead: { inst, oct: (pool.oct && pool.oct[inst]) || 0, vel: base.lead.vel * LEADV[inst] },
+    layers: base.layers.map(L => L.type === 'arp' && seq ? { ...L, seq } : L) });
+  const blocks = pk(FORMS3[bpc]).split(' '); st.bars = []; let part = '', pos = 0, seenA = 0;
+  blocks.forEach((tok, bi) => {
+    if (tok[1] !== part) { part = tok[1]; pos = 0; }
+    const sec = { i: 'intro', m: 'main', k: 'break', d: 'drop' }[tok[0]], P = part === 'B' ? B : A, ph = part === 'B' ? phB : phA, next = blocks[bi + 1];
+    if (tok[2] && part === 'A') seenA++;
+    for (let j = 0; j < 4; j++, pos++) {
+      const ch = P[((pos / bpc) | 0) % 4], raw = j === 3 && part === 'A' && seenA % 2 === 0 ? endA : ph[j];
+      st.bars.push({ sec, part, ch, start: pos % bpc === 0, mel: tok[2] ? tuneBar(raw, ch, scale, j === 3) : null, fill: j === 3 && !!next && next.slice(0, 2) !== tok.slice(0, 2), end: !next && j === 3 });
+    }
+  });
+  st.title = pk(base.titles) + (rng() < .4 ? pk(TITLE_TAGS) : '');
+  st.sig = [ai, gi, inst, shift, bpm, phA.flat().map(n => n.s + ':' + n.deg).join(',')].join('.'); st.ai = pool.A[ai] || 'home'; st.di = gi; st.rng = rng;
+  return st;
+}
+// the Studio's backing uses the same locked grooves and swing
+for (const [k, ci, gi] of [['chill', 0, 0], ['jazz', 1, 0], ['bossa', 3, 0], ['chip', 4, 0], ['dream', 6, 0]]) {
+  const p = POOLS3[ci]; Object.assign(STYLES[k], { sw: p.sw, groove: p.g[gi], duck: p.duck, mix: MIX3[ci] });
+}
+
+function scheduleBar3(b, t, st, BR) {
+  const s = sess, step = 15 / st.bpm, beat = step * 4, bpc = st.bpc || 1, G = st.groove || null, sb = BR ? st.bars.indexOf(BR) : b % 32;
+  const sec = BR ? BR.sec : 'jam', end = !!(BR && BR.end), ch = BR ? BR.ch : st.prog[b % st.prog.length], nx = BR ? (st.bars[sb + 1] || BR).ch : st.prog[(b + 1) % st.prog.length];
+  const T = i => t + swingStep(i, st.sw) * step, hum = () => .95 + Math.random() * .05, ev = [];
+  const mus = { out: s.mus, d: s.d, r: s.r }, X = st.mix || { k: 1, s: 1, h: 1, b: 1, m: 1.6, l: 1.6 };
+  const play = (bus, inst, at, m, d, v, pan, att) => INST[inst](bus, Math.max(at - (LAG[inst] || 0), AC.currentTime), m, d, v, pan, att);
+  const beatOn = sec === 'main' || sec === 'drop' || sec === 'jam', hatsOn = sec !== 'break' && (sec !== 'intro' || sb >= 2);
+  let K = '', SN = '', HH = '';
+  if (G) {
+    K = beatOn ? G.k : ''; SN = beatOn ? G.s : ''; HH = hatsOn ? (sec === 'drop' ? G.lift : G.h) : '';
+    const fill = BR ? BR.fill : sb % 8 === 7;
+    if (fill && beatOn) SN = SN.slice(0, 14) + (st.sw && st.sw[0] === 8 ? 'o.' : 'oo');
+    if (end) { K = 'x...............'; SN = ''; HH = 'x...............'; }
+  }
+  for (let i = 0; i < 16; i++) {
+    const k = vel(K[i]), sn = vel(SN[i]), h = vel(HH[i]);
+    if (k) {
+      DRUM.kick3(s, T(i), k * X.k * hum(), st.kit);
+      if (st.duck) { s.mus.gain.setTargetAtTime(1 - st.duck * k, T(i), .008); s.mus.gain.setTargetAtTime(1, T(i) + .07, .11); }     // everything breathes with the kick
+    }
+    if (sn) DRUM.snare3(s, T(i), sn * X.s * hum(), st.kit);
+    if (h) DRUM.hat3(s, T(i), h * X.h * (i % 4 === 0 ? 1 : i % 2 === 0 ? .85 : .7) * (sec === 'intro' ? .7 : 1) * hum(), st.kit);
+  }
+  // bass: written with the kick
+  if (G && (sec !== 'intro' || sb >= 2)) {
+    const bp = sec === 'break' || end ? 'R...............' : G.b, on = []; for (let i = 0; i < 16; i++) if (bp[i] !== '.') on.push(i);
+    on.forEach((i, j) => {
+      const to = j + 1 < on.length ? on[j + 1] : 16, f = ch.f5 || 7, tok = bp[i];
+      const m = tok === '5' ? (ch.r + f > 49 ? ch.r + f - 12 : ch.r + f) : bassNote(tok, ch, nx);
+      const d = (swingStep(to, st.sw) - swingStep(i, st.sw)) * step * .9, v = X.b * (i === 0 ? 1 : .88) * hum();
+      play(s, st.bassInst, T(i), m, d, v); INST.bassTop(s, T(i), m, d, v);
+    });
+  }
+  // chords
+  for (const L of st.layers || []) {
+    if (L.type === 'comp') {
+      const p = end || sec === 'break' ? 'x...............' : (G && G.c) || L.pat, on = []; for (let i = 0; i < 16; i++) if (p[i] !== '.') on.push(i);
+      const ns = L.top ? ch.n.slice(-L.top) : ch.n, str = L.inst === 'nylon' ? .011 : .005;
+      on.forEach((i, j) => {
+        const d = Math.min((j + 1 < on.length ? on[j + 1] : 16) - i, sec === 'break' || end ? 16 : L.max || 16) * step;
+        ns.forEach((m, k) => play(mus, L.inst, T(i) + (k - (ns.length - 1) / 2) * str, m + (L.oct || 0), d * .94, X.m * vel(p[i]) * (L.vel || 1) * (i % 4 ? .9 : 1) * hum(), (k / (ns.length - 1 || 1) - .5) * .4));
+      });
+    } else if (L.type === 'pad') {
+      if (BR ? BR.start : true) ch.n.forEach(m => play(mus, 'pad', t, m + (L.oct || 0), (BR ? bpc : 1) * 4 * beat - .1, X.m * (L.vel || 1), 0, .4));
+    } else if (L.type === 'arp') {
+      if (end || (sec === 'break' && !L.inBreak)) continue;
+      const seq = L.seq || [0, 1, 2, 1], ev2 = L.every || 1;
+      for (let i = 0; i < 16; i += ev2) play(mus, L.inst, T(i), ch.n[seq[(i / ev2) % seq.length] % ch.n.length] + (L.oct || 0), step * ev2 * (L.len || .9), X.m * (L.vel || 1) * (i % 4 === 0 ? 1 : i % 2 === 0 ? .75 : .6) * hum(), i % 8 < 4 ? -.2 : .2);
+    }
+  }
+  // melody
+  if (st.lead && BR && BR.mel) for (const n of BR.mel) {
+    play(s, st.lead.inst, T(n.s), n.m + st.lead.oct, n.d * step * .92, X.l * st.lead.vel * (n.s % 8 === 0 ? 1 : n.s % 4 === 0 ? .94 : .86) * hum() * (sec === 'break' ? .8 : 1), .08);
+    ev.push({ t: T(n.s), k: 'note' });
+  }
+  if (st.studio) studioBar(b, t, s, T, step, ev);
+  ev.push({ t, k: 'bar', b, sb, sec });
+  for (let i = 0; i < 4; i++) ev.push({ t: t + i * beat, k: 'beat', i, sb, sec, dur: beat, kick: !!vel(K[i * 4]) });
+  Q.push(...ev); Q.sort((a, z) => a.t - z.t);
+}
 const songSt = () => S.song || STATIONS[S.ci];
+const songLen = () => S.song ? S.song.bars.length : 32;
 
 function scheduleBar(b, t) {
-  const sb = b % 32;
-  if (!STATIONS[S.ci].studio && sb === 0) { newSong(STATIONS[S.ci], t); applyFx(songSt(), t, 1.2); }
+  const sb = b % songLen();
+  if (!STATIONS[S.ci].studio && sb === 0) { newSong(STATIONS[S.ci], t); applyFx(songSt(), t, .5); }
+  if (STATIONS[S.ci].studio) { scheduleBar3(b, t, effStation(S.ci), null); return; }
+  if (S.song && S.song.v === 3) { scheduleBar3(b, t, S.song, S.song.bars[sb]); return; }
   const st = S.song || effStation(S.ci), s = sess, beat = 60 / st.bpm, step = beat / 4;
   const BR = S.song ? st.bars[sb] : null, P = BR && BR.part === 'B' ? st.B : st;
   const sec = st.studio ? 'jam' : BR ? BR.sec : secOf(sb);
@@ -940,8 +1181,10 @@ function scheduler() {
   if (!AC || !playing) return;
   drain();                                     // keep state moving even if the tab is in the background
   const ahead = document.hidden ? 2.5 : .4;    // background timers are throttled, so schedule further ahead
+  const late = AC.currentTime - S.nextBar;      // if the phone froze us past a bar line, rejoin on the next one instead of cramming late notes together
+  if (late > .03) { const n = Math.ceil((late + .05) * songSt().bpm / 240); S.nextBar += n * 240 / songSt().bpm; S.bar += n; }
   while (S.nextBar < AC.currentTime + ahead) {
-    if (autoDJ && !STATIONS[S.ci].studio && S.bar > 2 && S.bar % 32 === 0) autoSwitch();
+    if (!STATIONS[S.ci].studio && S.bar >= songLen()) { S.bar = 0; if (autoDJ) autoSwitch(); }
     scheduleBar(S.bar, S.nextBar);
     S.nextBar += 240 / songSt().bpm; S.bar++;
   }
@@ -956,8 +1199,9 @@ function newSong(st, t, seed, ver) {      // every radio song comes from a seed 
     S.motif = makeMotif(st, S.rng);
     S.title = st.titles[(S.rng() * st.titles.length) | 0];
   } else {
-    let g = compose(S.ci, S.seed); const last = lastSong[S.ci];
-    if (seed == null && last) for (let k = 0; k < 20 && (g.ai === last.ai || g.di === last.di || g.title === last.title); k++) { S.seed = newSeed(); g = compose(S.ci, S.seed); }
+    const write = S.ver === 2 ? compose : compose3;
+    let g = write(S.ci, S.seed); const last = lastSong[S.ci];
+    if (seed == null && last) for (let k = 0; k < 20 && (g.ai === last.ai || g.di === last.di || g.title === last.title); k++) { S.seed = newSeed(); g = write(S.ci, S.seed); }
     lastSong[S.ci] = g;
     S.song = g; S.rng = g.rng; S.motif = null; S.title = g.title;
   }
@@ -2125,7 +2369,7 @@ function recordNote(m, time, inst, durSec) {
   const r = studio.rec; if (!r || r.t0 == null) return null;
   const step = 15 / STATIONS[STUDIO_I].bpm, total = LOOP_BARS * 16, rel = time - r.t0;
   if (rel < -step / 2 || rel >= r.len - step / 2) return null;
-  const n = { s: ((r.bi0 * 16 + Math.round(rel / step)) % total + total) % total, m, d: durSec ? clamp(Math.round(durSec / step), 1, 16) : 2, inst, on: time };
+  const n = { s: ((r.bi0 * 16 + nearestStep(rel / step, effStation(STUDIO_I).sw)) % total + total) % total, m, d: durSec ? clamp(Math.round(durSec / step), 1, 16) : 2, inst, on: time };
   r.notes.push(n); return n;
 }
 function finishRec(n, now) { if (n) n.d = clamp(Math.round((now - n.on) / (15 / STATIONS[STUDIO_I].bpm)), 1, 32); }
@@ -2144,7 +2388,7 @@ function studioBar(b, t, s, T, step, ev) {
   for (const L of layers) for (const n of L) {
     if ((n.s >> 4) !== bi) continue;
     const tt = T(n.s % 16);
-    (INST[n.inst] || INST.keys)(s, tt, n.m, Math.max(1, n.d) * step * .95, .8, 0);
+    (INST[n.inst] || INST.keys)(s, tt, n.m, Math.max(1, n.d) * step * .95, 1.5, 0);
     ev.push({ t: tt, k: 'key', m: n.m, who: 'loop' });
   }
   ev.push({ t, k: 'loopbar', bi });
@@ -2180,7 +2424,7 @@ function gridT(t, div) { const q = 60 / STATIONS[S.ci].bpm / div, ref = S.nextBa
 function pipPlays(list, label) {
   const inst = pipInst();
   for (const n of list) {
-    INST[inst](sess, n.t, n.m, n.d, .85, rand(-.2, .2));
+    INST[inst](sess, n.t, n.m, n.d, 1.6, rand(-.2, .2));
     Q.push({ t: n.t, k: 'key', m: n.m, who: 'pip' });
     recordNote(n.m, n.t, inst, n.d);
   }
@@ -2205,9 +2449,10 @@ function pipAnswer() {
   degs = degs.map(d => clamp(d, toDeg(48), toDeg(96)));
   const li = degs.length - 1, r7 = ((degs[li] % 7) + 7) % 7;               // land on C, E or G so it resolves
   degs[li] += r7 === 1 ? -1 : r7 === 3 ? 1 : r7 === 5 ? -1 : r7 === 6 ? 1 : 0;
-  const step = 15 / STATIONS[S.ci].bpm, start = gridT(now + .15, 2);
-  const list = ph.map((p, i) => ({ t: start + Math.round((p.t - t0) * sc / step) * step, m: fromDeg(degs[i]), d: .3 }));
-  for (let i = 1; i < list.length; i++) if (list[i].t <= list[i - 1].t) list[i].t = list[i - 1].t + step;
+  const step = 15 / STATIONS[S.ci].bpm, start = gridT(now + .15, 1), sw = effStation(S.ci).sw;
+  const list = ph.map((p, i) => ({ q: Math.round((p.t - t0) * sc / step), t: 0, m: fromDeg(degs[i]), d: .3 }));
+  for (let i = 1; i < list.length; i++) if (list[i].q <= list[i - 1].q) list[i].q = list[i - 1].q + 1;
+  for (const n of list) n.t = start + swingStep(n.q, sw) * step;
   for (let i = 0; i < list.length; i++) list[i].d = i < list.length - 1 ? Math.min(.6, list[i + 1].t - list[i].t) : .8;
   pipPlays(list, { third: 'Answering you, a third higher', mirror: 'Flipping your tune upside down', reverse: 'Playing your tune backwards', echo: 'Echoing you back' }[mode]);
   spawn('bang', pet.x + 6, SC().floor(V.t) - 34, { vy: -6, life: .8 });
@@ -2218,8 +2463,8 @@ function pipSolo() {
   if (!AC || !isStudio()) return;
   const now = AC.currentTime; if (now < studio.busyUntil) return;
   const step = 15 / STATIONS[S.ci].bpm, start = gridT(now + .1, 1), sh = studio.oct - 60;
-  const mot = makeMotif({ lead: { dens: .55, lens: [1, 2, 2, 2, 3, 4] }, scale: STUDIO_SCALE });
-  const list = mot.map(n => ({ t: start + n.s * step, m: STUDIO_SCALE[n.deg] + sh, d: n.d * step * .9 }));
+  const ph = makePhrase('even', STUDIO_SCALE.length, Math.random), sw = effStation(S.ci).sw;
+  const list = [...ph[0], ...ph[1].map(n => ({ ...n, s: n.s + 16 }))].map(n => ({ t: start + swingStep(n.s, sw) * step, m: STUDIO_SCALE[n.deg] + sh, d: n.d * step * .9 }));
   list.push({ t: start + 32 * step, m: 72 + sh, d: .9 });
   pipPlays(list, 'Taking a solo!');
   toast("Pip's solo \u266B");
@@ -2385,7 +2630,7 @@ function readShared() {
   const m = location.hash.match(/[#&]s=([A-Za-z0-9_-]+)/); if (!m) return null;
   try {
     const o = JSON.parse(b64d(m[1])), now = Date.now();
-    if (o.t === 'r' && STATIONS[o.c] && !STATIONS[o.c].studio) return { id: now, type: 'radio', v: o.v === 2 ? 2 : 1, ci: o.c | 0, seed: Math.abs(o.s | 0), name: String(o.n || 'a song').slice(0, 60), at: now };
+    if (o.t === 'r' && STATIONS[o.c] && !STATIONS[o.c].studio) return { id: now, type: 'radio', v: o.v === 2 || o.v === 3 ? o.v : 1, ci: o.c | 0, seed: Math.abs(o.s | 0), name: String(o.n || 'a song').slice(0, 60), at: now };
     if (o.t === 's') { const l = cleanLayers(o.l); if (l.length) return { id: now, type: 'studio', name: String(o.n || 'a jam').slice(0, 60), style: STYLES[o.y] ? o.y : 'chill', layers: l, at: now }; }
   } catch (err) {}
   return null;
@@ -2484,7 +2729,7 @@ function mediaMeta(title, ci) {
 if ('mediaSession' in navigator) {
   for (const [a, f] of [['play', () => power(true)], ['pause', () => power(false)], ['nexttrack', () => tune(V.ci + 1)], ['previoustrack', () => tune(V.ci - 1)]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && playing && AC && AC.state !== 'running') AC.resume(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && playing && AC && AC.state !== 'running') AC.resume(); if (playing) scheduler(); });
 let rsT = 0; window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (STATIONS[V.ci].studio) { releaseAll(); buildPiano(); } }, 200); });
 
 function power(on) {
@@ -2591,7 +2836,7 @@ renderCrate(); checkShared(); clearTimeout(toastT); $('toast').classList.remove(
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
 requestAnimationFrame(frame);
 
-window.__lofi = { S, B, V, pet, Q, errs, parts, tune, power, tossFish, doTrick, nextDance, STATIONS, SCENES, studio, noteOn, noteOff, pipSolo, toggleRec, crate, saveCurrent, compose, skipSong, shareCode, readShared, playEntry, toggleTape,
+window.__lofi = { S, B, V, pet, Q, errs, parts, tune, power, tossFish, doTrick, nextDance, STATIONS, SCENES, studio, noteOn, noteOff, pipSolo, toggleRec, crate, saveCurrent, compose, compose3, POOLS3, swingStep, nearestStep, skipSong, shareCode, readShared, playEntry, toggleTape,
   get playing() { return playing; }, get AC() { return AC; }, get fish() { return fish; }, get analyser() { return analyser; } };
 })();
 </script>
