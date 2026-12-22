@@ -186,6 +186,9 @@
   .pal canvas { width: 88px; height: 92px; image-rendering: pixelated; }
   .pal b { font-size: 12px; font-weight: 600; color: var(--ink); }
   .pal small { font-size: 10.5px; color: var(--dim); }
+  .pal em { font-style: normal; font-size: 10.5px; line-height: 1.25; color: var(--c); text-align: center; }
+  .band { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--dim); }
+  .btns.two .wide { grid-column: 1 / -1; }
   .pal.in { border-color: var(--c); box-shadow: inset 0 0 0 1px var(--c), 0 0 20px -6px var(--c); }
   .pal.in small { color: var(--c); }
   .pal.host { background: var(--panel); border-style: dashed; }
@@ -341,12 +344,14 @@
       <div class="btns two">
         <button id="bSurprise">Surprise guest</button>
         <button id="bHome">Everyone home</button>
+        <button id="bGang" class="wide" aria-pressed="true">Friends play along: on</button>
       </div>
     </section>
 
     <section class="panel hang">
       <h3><span>Hangout &middot; tap to invite</span><span id="hangCount">Room for 4</span></h3>
       <div class="cast" id="cast"></div>
+      <p class="band" id="band"></p>
     </section>
 
     <section class="panel crate" id="crate">
@@ -1237,9 +1242,57 @@ function scheduleBar3(b, t, st, BR) {
     ev.push({ t: T(n.s), k: 'note' });
   }
   if (st.studio) studioBar(b, t, s, T, step, ev);
-  ev.push({ t, k: 'bar', b, sb, sec });
+  const choir = gangPlays({ t, T, step, sec, sb, ch, mel: BR && BR.mel, bus: s, ev, lvl: X.l * (st.studio ? .75 : .85), end });
+  ev.push({ t, k: 'bar', b, sb, sec, choir });
   for (let i = 0; i < 4; i++) ev.push({ t: t + i * beat, k: 'beat', i, sb, sec, dur: beat, kick: !!vel(K[i * 4]) });
   Q.push(...ev); Q.sort((a, z) => a.t - z.t);
+}
+/* =====================================================================
+   THE GANG PLAYS ALONG: invited friends join the song live. Nothing here touches a recipe or its random draws,
+   so saved songs stay the same: with no guests you hear exactly the original song.
+   Their own part: each friend has a rhythm and sound from their home (CAST[i].part, digits = steps up the current chord).
+   Harmony: when the melody comes around again, everyone sings its rhythm together, each on a different note of the chord.
+   ===================================================================== */
+let gangOn = store.get('lofi.gang', true) !== false;
+const pc12 = x => ((x % 12) + 12) % 12;
+function chordStack(ch, from, n) {                       // the next n chord notes at or above `from`
+  const pcs = ch.n.map(pc12), o = []; for (let m = from; o.length < n && m < from + 40; m++) if (pcs.includes(pc12(m))) o.push(m); return o;
+}
+function harmonize(m, ch, k) {                           // k different chord notes around melody note m: below, above, further below...
+  const pcs = [...new Set(ch.n.map(pc12))], o = [], ok = x => pcs.includes(pc12(x)) && Math.abs(x - m) > 2 && o.every(y => Math.abs(x - y) > 2 && pc12(x) !== pc12(y)) && [m, ...o].every(y => pc12(x - y) !== 1 && pc12(y - x) !== 1);
+  const find = (from, dir, lo, hi) => { for (let x = from; x >= lo && x <= hi; x += dir) if (ok(x)) { o.push(x); return true; } return false; };
+  for (let i = 0; i < k; i++) { const up = i % 2 === 1; if (!(up ? find(m + 3, 1, 52, 84) : find(m - 3, -1, 52, 84)) && !(up ? find(m - 3, -1, 52, 84) : find(m + 3, 1, 52, 84))) o.push((o[i - 1] ?? m) - 12 >= 52 ? (o[i - 1] ?? m) - 12 : (o[i - 1] ?? m)); }
+  return o;
+}
+function gangPlays(o) {                                  // one bar. Returns true when everybody is harmonizing. The 5 s rule keeps friends playing when the screen is off and nobody can be seen walking in
+  const { t, T, step, sec, sb, ch, mel, bus, ev, lvl, end } = o;
+  if (!gangOn || (STATIONS[S.ci].studio && studio.style === 'off')) return false;
+  const band = guests.filter(g => (g.act === 'here' || (g.act === 'come' && performance.now() - g.since > 5000)) && g.ci !== S.ci).map(g => g.ci).sort((a, b) => CAST[b].reg - CAST[a].reg);
+  if (!band.length || (sec === 'intro' && sb < 2)) return false;
+  const sing = (ci, at, m, d, v, pan) => {
+    const inst = CAST[ci].inst; INST[inst](bus, Math.max(at - (LAG[inst] || 0), AC.currentTime), m, d, lvl * (LEADV[inst] || 1) * v * (.94 + Math.random() * .06), pan);
+    ev.push({ t: at, k: 'sing', ci, m });
+  };
+  const panOf = i => band.length < 2 ? .25 : -.45 + .9 * i / (band.length - 1);
+  if (end || sec === 'break') {                          // breakdown: a soft chord, one friend at a time
+    const st = chordStack(ch, 57, band.length + 1); if (!end && sb % 2) return false;
+    band.forEach((ci, i) => { const at = Math.min(i * 2, 8); sing(ci, T(at), st[(band.length - 1 - i) % st.length], (16 - at) * step, .4 / Math.sqrt(band.length), panOf(i)); }); return true;
+  }
+  if (mel && mel.length && (sec === 'drop' || (sb >> 2) % 2 === 1)) {
+    const crew = STATIONS[S.ci].studio ? band : [...band, S.ci];      // the host joins in too
+    for (const n of mel) {
+      const hs = harmonize(n.m, ch, crew.length);
+      if (n.d < 2 && n.s % 4) continue;                  // quick passing notes stay solo
+      crew.forEach((ci, i) => sing(ci, T(n.s), hs[i], n.d * step * .92, (sec === 'drop' ? .55 : .46) / Math.sqrt(crew.length), i < band.length ? panOf(i) : 0));
+    }
+    return true;
+  }
+  band.forEach((ci, i) => {                              // own parts: three or more friends take turns, so it never gets crowded
+    if (band.length > 2 && (i + (sb >> 1)) % 2) return;
+    const p = CAST[ci].part[sb % 2], st = chordStack(ch, CAST[ci].reg, 6);
+    for (let k = 0; k < 16; k++) { if (p[k] < '0' || p[k] > '9') continue; let d = 1; while (p[k + d] === '-') d++; sing(ci, T(k), st[+p[k] % st.length], Math.max(d, 1.6) * step * .92, (mel ? .34 : .46) / Math.sqrt(Math.min(2, band.length)) * (sec === 'intro' ? .7 : 1) * (k % 4 ? .85 : 1), panOf(i)); }
+  });
+  return false;
 }
 const songSt = () => S.song || STATIONS[S.ci];
 const songLen = () => S.song ? S.song.bars.length : 32;
@@ -1314,7 +1367,9 @@ function scheduleBar(b, t) {
     }
   }
   if (st.studio) studioBar(b, t, s, T, step, ev);
-  ev.push({ t, k: 'bar', b, sb, sec });
+  const tune1 = motif && st.lead ? motif.filter(n => (n.s >> 4) === sb % 2).map(n => ({ s: n.s % 16, d: n.d, m: (BR ? fitNote(st.scale[n.deg], ch, n.d) : st.scale[n.deg]) })) : null;
+  const choir = gangPlays({ t, T, step, sec, sb, ch, mel: tune1, bus: s, ev, lvl: 1 });
+  ev.push({ t, k: 'bar', b, sb, sec, choir });
   for (let i = 0; i < 4; i++) ev.push({ t: t + i * beat, k: 'beat', i, sb, sec, dur: beat, kick: !!(kicksOn && D && D.k[i * 4] !== '.') });
   Q.push(...ev); Q.sort((a, z) => a.t - z.t);
 }
@@ -2601,12 +2656,13 @@ function frame() {
 function drain() { const at = aNow(); while (Q.length && Q[0].t <= at) handleEv(Q.shift()); }
 function handleEv(e) {
   if (e.k === 'beat') onBeat(e);
-  else if (e.k === 'bar') { B.sec = e.sec; $('hudSec').textContent = { intro: 'Tuning in', main: 'In the groove', break: 'Breakdown', drop: 'Full vibe', jam: 'Jam session' }[e.sec]; director(e); guestBar(e); if (e.sec === 'jam') updStudioHud(); }
+  else if (e.k === 'bar') { B.sec = e.sec; $('hudSec').textContent = { intro: 'Tuning in', main: 'In the groove', break: 'Breakdown', drop: 'Full vibe', jam: 'Jam session' }[e.sec]; B.choir = !!e.choir; if (e.choir && e.sec !== 'jam') $('hudSec').textContent = 'Gang harmony'; director(e); guestBar(e); if (e.sec === 'jam') updStudioHud(); }
   else if (e.k === 'key') pipKey(e.m, e.who);
   else if (e.k === 'rec') recEvent(e.on);
   else if (e.k === 'loopbar') loopBarUI(e.bi);
   else if (e.k === 'pipsay') { studio.say = e.text; updDoing(); }
   else if (e.k === 'note') onNote();
+  else if (e.k === 'sing') onSing(e.ci);
   else if (e.k === 'scene') showScene(e.ci);
   else if (e.k === 'title') { setNP(e.text, e.ci, e.bpm); mediaMeta(e.text, e.ci); if (crateNow && crateNow.seed != null && crateNow.seed !== e.seed) { crateNow = null; renderCrate(); } }
 }
@@ -3283,25 +3339,58 @@ tick(); setInterval(tick, 10000);
    ===================================================================== */
 // index = home station. dir: which way the art faces. inst: the sound they play when tapped.
 const CAST = [
-  { short: 'Flamingo', dir: 1, inst: 'keys', home: 'Welcome to the mall. The fountain is my favorite spot.', says: ['I can dance on one leg. Watch.', 'This goes with my feathers.', 'Pink noise? No. Pink music.'] },
-  { short: 'Biscuit', dir: 1, inst: 'vibes', home: 'You may sit by my window. Briefly.', says: ['Good tempo for a nap.', 'I meant to knock that over.', 'Purring in time. You\'re welcome.'] },
-  { short: 'DJ Bandit', dir: 1, inst: 'bell', home: 'My rooftop, my decks. Requests are one snack each.', says: ['I would sample this.', 'Who left snacks out?', 'That drop was clean.'] },
-  { short: 'Sir Pinch', dir: 1, inst: 'nylon', home: 'Mind the tide, friend.', says: ['Click clack. That\'s applause.', 'I only move sideways to this.', 'Splendid groove, old chap.'] },
-  { short: 'B1-T', dir: 1, inst: 'chip', home: 'HOME ARCADE DETECTED. JOY: 100%.', says: ['BEEP. FOOT TAP ENABLED.', 'THIS SONG COMPUTES.', 'I AM NOT CRYING. IT IS OIL.'] },
-  { short: 'Ember', dir: -1, inst: 'musicbox', home: 'Scoot closer to the fire.', says: ['This one feels like cocoa.', 'My tail is keeping time.', 'Can we play it again?'] },
-  { short: 'Zib', dir: 1, inst: 'bubble', home: 'Welcome to space. Please hold on to something.', says: ['We do not have hi-hats on my planet.', 'Beaming this song home.', 'Your penguin is an excellent dancer.'] },
-  { short: 'Chef Mochi', dir: 1, inst: 'bell', home: 'Sit, sit! Noodles in two minutes.', says: ['This song needs more broth.', 'I stir on the two and the four.', 'Smells like a good bassline.'] },
-  { short: 'Inky', dir: 1, inst: 'bubble', home: 'Come on in, the water is lovely.', says: ['Eight arms, zero wrong notes.', 'I am clapping four times at once.', 'So this is what dry feels like.'] },
-  { short: 'Sir Ribbit', dir: 1, inst: 'kalimba', home: 'Every pond needs a king and a kalimba.', says: ['Ribbit. That means bravo.', 'A royal bop.', 'I hopped all the way here.'] },
-  { short: 'Tempo', dir: 1, inst: 'vibes', home: 'Drums are warm. Play me something!', says: ['Four on the floor, two in my cheeks.', 'I felt that kick in my whiskers.', 'Do they need a drummer?'] },
-  { short: 'Otto', dir: 1, inst: 'vibes', home: 'All aboard! Next stop, wherever the song ends.', says: ['Right on schedule.', 'Tickets, please. Just kidding.', 'This rhythm runs on rails.'] },
-  { short: 'Prof. Hoot', dir: 1, inst: 'piano', home: 'Welcome. Whispering is encouraged.', says: ['Fascinating chord. I shall take notes.', 'Who? Who made this?', 'I give this song an A minor.'] },
-  { short: 'Bao', dir: 1, inst: 'koto', home: 'Shoes off, tea on.', says: ['Breathe in on the kick.', 'I brought tea for everyone.', 'My tail has its own rhythm.'] },
-  { short: 'Nimbus', dir: 1, inst: 'flute', home: 'Mind the edge. It is all very fluffy.', says: ['I counted myself and fell asleep.', 'Baa. In a good way.', 'So soft. So bouncy.'] },
-  { short: 'Dusty', dir: 1, inst: 'twang', home: 'Howdy. Motel has ice and good radio.', says: ['These ears catch everything.', 'Well, that tune has boots on.', 'Longest drive, best song.'] },
-  { short: 'Slowmo', dir: 1, inst: 'reed', home: 'You made it. I got here last Tuesday.', says: ['Is it... still... this song? Nice.', 'I am dancing. Look closer.', 'No rush.'] },
+  { short: 'Flamingo', dir: 1, inst: 'keys', trait: 'Mall diva', role: 'glam keys', reg: 67, part: ['....0-1-2-------', '..........2-1---'], moves: ['spin', 'sway', 'spin', 'bop'], pace: 1, amp: 1.1,
+    home: 'Welcome to the mall. The fountain is my favorite spot.', says: ['I can dance on one leg. Watch.', 'This goes with my feathers.', 'Pink noise? No. Pink music.', 'Is there a spotlight in here? There should be.', 'I dressed for the chorus.'] },
+  { short: 'Biscuit', dir: 1, inst: 'vibes', trait: 'Aloof napper', role: 'lazy vibes', reg: 64, part: ['..........1-----', '................'], moves: ['snooze', 'snooze', 'sway'], pace: .7, amp: .5,
+    home: 'You may sit by my window. Briefly.', says: ['Good tempo for a nap.', 'I meant to knock that over.', 'Purring in time. You\'re welcome.', 'I played one note. It was the best one.', 'Rain would improve this.'] },
+  { short: 'DJ Bandit', dir: 1, inst: 'bell', trait: 'Crate digger', role: 'chopped bells', reg: 67, part: ['0.0...0.....2.2.', '..1.1.......0...'], moves: ['shuffle', 'bop', 'shuffle'], pace: 1.2, amp: 1,
+    home: 'My rooftop, my decks. Requests are one snack each.', says: ['I would sample this.', 'Who left snacks out?', 'That drop was clean.', 'Found this groove in a dumpster. A nice dumpster.', 'Best shows happen after 3am.'] },
+  { short: 'Sir Pinch', dir: 1, inst: 'nylon', trait: 'Beach gent', role: 'bossa guitar', reg: 60, part: ['0..1..2...1..0..', '0..2..1...2..1..'], moves: ['shuffle', 'shuffle', 'sway'], pace: 1.1, amp: 1,
+    home: 'Mind the tide, friend.', says: ['Click clack. That\'s applause.', 'I only move sideways to this.', 'Splendid groove, old chap.', 'After you. No, I insist. Sideways.', 'It wants a little salt air.'] },
+  { short: 'B1-T', dir: 1, inst: 'chip', trait: 'Happy machine', role: '8-bit arpeggio', reg: 67, part: ['0.1.2.1.0.1.2.1.', '0.1.2.3.2.1.0...'], moves: ['robot', 'robot', 'robot', 'bop'], pace: .9, amp: 1,
+    home: 'HOME ARCADE DETECTED. JOY: 100%.', says: ['BEEP. FOOT TAP ENABLED.', 'THIS SONG COMPUTES.', 'I AM NOT CRYING. IT IS OIL.', 'HARMONY ERROR RATE: ZERO.', 'FRIENDS FOUND: MAXIMUM.'] },
+  { short: 'Ember', dir: -1, inst: 'musicbox', trait: 'Cozy softie', role: 'music box lullaby', reg: 72, part: ['0---2---1---2---', '3---2---1-------'], moves: ['sway', 'sway', 'bop'], pace: .8, amp: .8,
+    home: 'Scoot closer to the fire.', says: ['This one feels like cocoa.', 'My tail is keeping time.', 'Can we play it again?', 'I brought a blanket for everyone.', 'It is warmer when we all sing.'] },
+  { short: 'Zib', dir: 1, inst: 'bubble', trait: 'Curious visitor', role: 'space echoes', reg: 72, part: ['........0--2--4-', '........3--1--0-'], moves: ['float', 'float', 'spin'], pace: 1, amp: 1,
+    home: 'Welcome to space. Please hold on to something.', says: ['We do not have hi-hats on my planet.', 'Beaming this song home.', 'Your penguin is an excellent dancer.', 'Question: is the bass alive?', 'On my planet, a chord is a greeting.'] },
+  { short: 'Chef Mochi', dir: 1, inst: 'bell', trait: 'Proud chef', role: 'kitchen bells', reg: 70, part: ['....0.......1.1.', '....2.......0...'], moves: ['bop', 'bop', 'hop'], pace: 1.2, amp: 1.1,
+    home: 'Sit, sit! Noodles in two minutes.', says: ['This song needs more broth.', 'I stir on the two and the four.', 'Smells like a good bassline.', 'Who is hungry? Trick question. Everyone.', 'A good chord is like stock. Slow.'] },
+  { short: 'Inky', dir: 1, inst: 'bubble', trait: 'Gentle multitasker', role: 'eight-arm ripples', reg: 64, part: ['0123............', '........3210....'], moves: ['float', 'sway', 'float'], pace: .8, amp: .9,
+    home: 'Come on in, the water is lovely.', says: ['Eight arms, zero wrong notes.', 'I am clapping four times at once.', 'So this is what dry feels like.', 'I can hug all of you at the same time.', 'Let the song hold you up.'] },
+  { short: 'Sir Ribbit', dir: 1, inst: 'kalimba', trait: 'Pond royalty', role: 'royal kalimba', reg: 67, part: ['0...0.2...4-----', '4...2.0.........'], moves: ['hop', 'hop', 'bop'], pace: 1.1, amp: 1.3,
+    home: 'Every pond needs a king and a kalimba.', says: ['Ribbit. That means bravo.', 'A royal bop.', 'I hopped all the way here.', 'By royal decree: louder.', 'You may all be knights now.'] },
+  { short: 'Tempo', dir: 1, inst: 'vibes', trait: 'Eager drummer', role: 'mallet rolls', reg: 67, part: ['0.0.1.......2.21', '0.0.1...2.2.1.1.'], moves: ['bop', 'hop', 'bop', 'shuffle'], pace: 1.4, amp: 1.2,
+    home: 'Drums are warm. Play me something!', says: ['Four on the floor, two in my cheeks.', 'I felt that kick in my whiskers.', 'Do they need a drummer?', 'One more take! Two more takes!', 'I practiced this on a snack box.'] },
+  { short: 'Otto', dir: 1, inst: 'vibes', trait: 'Punctual host', role: 'rolling rails', reg: 60, part: ['0.1.0.1.0.1.0.1.', '0.2.0.2.0.1.0.1.'], moves: ['bop', 'shuffle', 'bop'], pace: 1, amp: .8,
+    home: 'All aboard! Next stop, wherever the song ends.', says: ['Right on schedule.', 'Tickets, please. Just kidding.', 'This rhythm runs on rails.', 'Chorus arriving on platform two.', 'Please mind the gap between notes.'] },
+  { short: 'Prof. Hoot', dir: 1, inst: 'piano', trait: 'Quiet scholar', role: 'felt piano replies', reg: 62, part: ['........2---1---', '....0---1-------'], moves: ['sway', 'snooze', 'sway'], pace: .7, amp: .6,
+    home: 'Welcome. Whispering is encouraged.', says: ['Fascinating chord. I shall take notes.', 'Who? Who made this?', 'I give this song an A minor.', 'Strictly speaking, we are a quintet.', 'Shh. This is the good part.'] },
+  { short: 'Bao', dir: 1, inst: 'koto', trait: 'Calm tea host', role: 'falling koto', reg: 67, part: ['4-3-2-0---------', '........3-2-1---'], moves: ['sway', 'sway', 'float'], pace: .7, amp: .7,
+    home: 'Shoes off, tea on.', says: ['Breathe in on the kick.', 'I brought tea for everyone.', 'My tail has its own rhythm.', 'The quiet between notes is also a note.', 'No hurry. The leaf falls when it falls.'] },
+  { short: 'Nimbus', dir: 1, inst: 'flute', trait: 'Dreamy floater', role: 'long flute clouds', reg: 67, part: ['0---------------', '2-------1-------'], moves: ['float', 'float', 'snooze'], pace: .6, amp: 1,
+    home: 'Mind the edge. It is all very fluffy.', says: ['I counted myself and fell asleep.', 'Baa. In a good way.', 'So soft. So bouncy.', 'I think my feet are asleep. Or clouds.', 'We sound like one big pillow.'] },
+  { short: 'Dusty', dir: 1, inst: 'twang', trait: 'Easy drifter', role: 'desert guitar licks', reg: 60, part: ['..........0-1-2-', '......3-2---0---'], moves: ['shuffle', 'hop', 'sway'], pace: 1.5, amp: 1,
+    home: 'Howdy. Motel has ice and good radio.', says: ['These ears catch everything.', 'Well, that tune has boots on.', 'Longest drive, best song.', 'Heard a harmony like this outside Tucson once.', 'Got room in the van for all of you.'] },
+  { short: 'Slowmo', dir: 1, inst: 'reed', trait: 'Zero rush', role: 'slow melodica', reg: 62, part: ['....1-----------', '................'], moves: ['slow', 'slow', 'slow', 'snooze'], pace: .45, amp: .8,
+    home: 'You made it. I got here last Tuesday.', says: ['Is it... still... this song? Nice.', 'I am dancing. Look closer.', 'No rush.', 'My note is coming. Wait for it.', 'I will harmonize... tomorrow. Okay, now.'] },
 ];
-const MAX_GUESTS = 4, GMOVES = ['bop', 'sway', 'hop', 'spin', 'shuffle', 'bop'];
+// what certain friends say when they are in the same room: [who, line], [who, line]
+const DUOS = [
+  [[0, 'Darling, do you ever stand on ONE leg?'], [4, 'NEGATIVE. TWO LEGS. ZERO WOBBLE.']],
+  [[1, 'Do not perch on my shelf.'], [12, 'Technically, it is MY shelf.']],
+  [[2, 'Chef, trade you a beat for a bowl?'], [7, 'Two beats. Extra egg.']],
+  [[3, 'After you, your majesty.'], [9, 'Rise, Sir Pinch. Sideways, if you must.']],
+  [[5, 'You are the softest pillow.'], [14, 'You are the warmest one. Zzz.']],
+  [[6, 'Eight arms! Are you a committee?'], [8, 'Only on Mondays.']],
+  [[10, 'Faster? Faster! FASTER!'], [16, '...faster than... what?']],
+  [[11, 'You are four hours late.'], [16, 'Early, then.']],
+  [[13, 'Tea?'], [12, 'Precisely two sugars. I measured.']],
+  [[15, 'Nice fur. You drive?'], [2, 'Only shopping carts.']],
+  [[1, 'You smell like the sea. Interesting.'], [8, 'Please stop looking at me like that.']],
+  [[4, 'BEEP?'], [6, 'Bloop. We understand each other.']],
+  [[13, 'Your drumming is a tiny storm.'], [10, 'THANK YOU. I DRANK ALL THE TEA.']],
+];
+const MAX_GUESTS = 4;
 const guests = [];                                       // { ci, x, tx, spot, face, act: come | here | leave, move, bars, ex, wait, icon, iconT }
 const guestOf = ci => guests.find(g => g.ci === ci && g.act !== 'leave');
 const staying = () => guests.filter(g => g.act !== 'leave');
@@ -3323,7 +3412,7 @@ function invite(ci) {
   else if (staying().length >= MAX_GUESTS) { toast('Full house! Send someone home first'); return; }
   else {
     const old = guests.findIndex(g => g.ci === ci); if (old >= 0) guests.splice(old, 1);
-    const g = { ci, x: 0, tx: 0, spot: 0, face: 1, act: 'come', move: pick(GMOVES), bars: 2, ex: 0, wait: .5, icon: null, iconT: 0 };
+    const g = { ci, x: 0, tx: 0, spot: 0, face: 1, act: 'come', since: performance.now(), move: pick(CAST[ci].moves), bars: 2, ex: 0, wait: .5, icon: null, iconT: 0 };
     guests.push(g); seat(g); g.x = g.tx < W / 2 ? -18 : W + 18;
     if (!SC().studio && !pet.trick && pet.act !== 'sleep') { setAct('dance'); pet.move = 'wave'; pet.bars = 2; updDoing(); }
     spawn('bang', pet.x + 6, SC().floor(V.t) - 34, { vy: -6, life: .8 });
@@ -3341,25 +3430,38 @@ function everyoneHome() { const s = staying(); if (!s.length) { toast('It is jus
 let helloT = 0;
 function gangArrives() {                                 // new station: the whole gang walks in together
   for (let i = guests.length - 1; i >= 0; i--) if (guests[i].act === 'leave') guests.splice(i, 1);
-  const v = visible(); v.forEach(g => { g.spot = 9; }); v.forEach(g => { seat(g); g.act = 'come'; g.wait = Math.random() * .5; g.x = g.tx + (g.tx < W / 2 ? -34 : 34); g.icon = null; g.iconT = 0; });
+  const v = visible(); v.forEach(g => { g.spot = 9; }); v.forEach(g => { seat(g); g.act = 'come'; g.since = performance.now(); g.wait = Math.random() * .5; g.x = g.tx + (g.tx < W / 2 ? -34 : 34); g.icon = null; g.iconT = 0; });
   renderCast(); clearTimeout(helloT); const ci = V.ci;
   helloT = setTimeout(() => { if (V.ci === ci && playing) chat(ci, CAST[ci].home); }, 900);
+}
+function onSing(ci) {                                    // a friend just played a note: bounce and float a note in their color
+  const g = guestOf(ci), host = ci === V.ci, f = friendOf(ci); if (!g && !host) return;
+  if (host) f.ex = Math.max(f.ex, .16); else g.sing = 1;
+  const now = V.t; if (now - (f.sang || 0) < .45) return; f.sang = now;
+  const x = host ? f.x : g.x, y = host ? f.y(V.t) - f.hh : guestFloor() - headTop(ci);
+  spawn('note', x + rand(-4, 4), y - 6, { vy: -13, vx: rand(-4, 4), life: 1.4, col: STATIONS[ci].accent, spr: Math.random() < .5 ? NOTE1 : NOTE2 });
+}
+function banter() {                                      // two friends who are both here trade a line
+  const here = ci => ci === V.ci || visible().some(g => g.ci === ci && g.act === 'here'), d = DUOS.filter(x => here(x[0][0]) && here(x[1][0]) && x !== banter.last);
+  if (!d.length) return false;
+  const [a, b] = banter.last = pick(d), at = V.ci, say = ([ci, line]) => { const g = guestOf(ci); if (g && ci !== V.ci) guestSay(g, line); else { friendOf(ci).ex = .6; chat(ci, line); } };
+  say(a); clearTimeout(banter.t); banter.t = setTimeout(() => { if (V.ci === at && here(b[0])) say(b); }, 3200); return true;
 }
 function guestBar(e) {                                   // once per bar
   for (const g of visible()) {
     if (g.act !== 'here') continue;
-    if (--g.bars <= 0) { g.move = e.sec === 'break' ? 'sway' : pick(GMOVES); g.bars = ri(2, 5); }
+    if (--g.bars <= 0) { g.move = e.sec === 'break' ? 'sway' : pick(CAST[g.ci].moves); g.bars = ri(2, 5); }
   }
   const v = visible().filter(g => g.act === 'here' && g.iconT <= 0);
-  if (v.length && e.b % 4 === 1 && Math.random() < .6) guestSay(pick(v));
+  if (v.length && e.b % 4 === 1 && Math.random() < .6) { if (Math.random() > .4 || !banter()) guestSay(pick(v)); }
 }
 function updateGuests(dt) {
   for (let i = guests.length - 1; i >= 0; i--) {
     const g = guests[i]; if (g.ci === V.ci) continue;
-    g.ex = Math.max(0, g.ex - dt * .6); g.iconT = Math.max(0, g.iconT - dt);
+    g.ex = Math.max(0, g.ex - dt * .6); g.iconT = Math.max(0, g.iconT - dt); g.sing = Math.max(0, (g.sing || 0) - dt * 4);
     if (g.act === 'here') { g.x += clamp(g.tx - g.x, -30 * dt, 30 * dt); if (g.move !== 'spin') g.face = g.x < 160 ? 1 : -1; if (!playing && Math.random() < dt * .25) spawn('z', g.x + 4, guestFloor() - friendOf(g.ci).hh, { vy: -8, vx: 3, life: 2 }); continue; }
     if (g.wait > 0) { g.wait -= dt; continue; }
-    const dx = g.tx - g.x, sp = 62 * dt; g.face = dx >= 0 ? 1 : -1;
+    const dx = g.tx - g.x, sp = 62 * CAST[g.ci].pace * dt; g.face = dx >= 0 ? 1 : -1;
     if (Math.abs(dx) <= sp) {
       g.x = g.tx;
       if (g.act === 'leave') { guests.splice(i, 1); renderCast(); continue; }
@@ -3375,12 +3477,17 @@ function drawGuest(g, t) {
   let dx = 0, dy = 0, rot = 0, sx = 1, sy = 1, face = g.face * CAST[g.ci].dir;
   if (g.act !== 'here') { const w = t * 11 + g.ci; dy = -Math.abs(Math.sin(w)) * 2; rot = Math.sin(w) * .08; }
   else if (playing) {
-    const m = B.sec === 'drop' ? (n % 16 < 8 ? 'hop' : g.move) : g.move;      // big finish: everybody jumps together
+    const m = B.sec === 'drop' ? (n % 16 < 8 ? 'hop' : g.move) : B.choir ? 'sway' : g.move;      // big finish: everybody jumps together
     if (m === 'bop') { dy = -sinb * 2.5; sy = 1 - hit * .1; sx = 1 + hit * .08; }
     else if (m === 'sway') { dx = Math.sin(ph * Math.PI / 2) * 3; rot = Math.sin(ph * Math.PI / 2) * .09; }
     else if (m === 'hop') { dy = -sinb * 7; sy = 1 + sinb * .05 - hit * .1; }
     else if (m === 'spin') { if (n % 4 === 3) { face *= Math.floor(p * 6) % 2 ? 1 : -1; dy = -sinb * 5; } else dy = -sinb * 2; }
     else if (m === 'shuffle') { dx = Math.sin(ph * Math.PI) * 4; dy = -Math.abs(Math.sin(ph * Math.PI)) * 1.5; }
+    else if (m === 'robot') { dx = [0, 2, 0, -2][n % 4]; rot = [0, .1, 0, -.1][n % 4]; dy = p < .15 ? -2 : 0; }
+    else if (m === 'float') { dy = -3 - Math.sin(ph * Math.PI / 4) * 3; rot = Math.sin(ph * Math.PI / 4) * .1; }
+    else if (m === 'slow') { dx = Math.sin(ph * Math.PI / 8) * 4; rot = Math.sin(ph * Math.PI / 8) * .12; }
+    else if (m === 'snooze') sy = .94 + Math.sin(ph * Math.PI / 4) * .02;
+    const amp = CAST[g.ci].amp; dy = dy * amp - (g.sing || 0) * 1.5; dx *= amp; sy += (g.sing || 0) * .05;
   } else sy = 1 + Math.sin(t * 1.6 + g.ci) * .012;
   if (sc.float) dy += Math.sin(t * 1.5 + g.ci) * 2;
   const x = Math.round(g.x + dx), y = Math.round(base + dy);
@@ -3410,21 +3517,25 @@ const portraits = CAST.map((_, ci) => {
 });
 const palEls = [];
 ORDER.forEach(ci => {
-  const b = document.createElement('button'); b.className = 'pal'; b.style.setProperty('--c', STATIONS[ci].accent); b.title = friendOf(ci).name;
-  b.appendChild(portraits[ci]); const n = document.createElement('b'), s = document.createElement('small'); n.textContent = CAST[ci].short; b.append(n, s);
+  const b = document.createElement('button'); b.className = 'pal'; b.style.setProperty('--c', STATIONS[ci].accent); b.title = `${friendOf(ci).name}: ${CAST[ci].trait.toLowerCase()}, plays ${CAST[ci].role}`;
+  b.appendChild(portraits[ci]); const n = document.createElement('b'), s = document.createElement('small'); n.textContent = CAST[ci].short; const tr = document.createElement('em'); tr.textContent = CAST[ci].trait; b.append(n, tr, s);
   b.addEventListener('click', () => invite(ci)); $('cast').appendChild(b); palEls[ci] = b;
 });
 function renderCast() {
-  const k = staying().length; $('hangCount').textContent = k ? `${k} of ${MAX_GUESTS} guests` : `Room for ${MAX_GUESTS}`;
+  const k = staying().length, crew = staying().filter(g => g.ci !== V.ci); $('band').textContent = !gangOn ? 'Friends are just listening right now.' : crew.length ? 'Playing along: ' + crew.map(g => `${CAST[g.ci].short} (${CAST[g.ci].role})`).join(', ') + '.' : 'Invite friends and they play along, then harmonize on the chorus.';
+  $('hangCount').textContent = k ? `${k} of ${MAX_GUESTS} guests` : `Room for ${MAX_GUESTS}`;
   palEls.forEach((b, ci) => {
     const g = guestOf(ci), host = ci === V.ci; b.classList.toggle('in', !!g); b.classList.toggle('host', host && !g); b.setAttribute('aria-pressed', !!g);
     b.lastChild.textContent = host ? 'Lives here' : g ? (g.act === 'come' ? 'On the way' : 'Hanging out') : 'Invite';
-    b.setAttribute('aria-label', `${friendOf(ci).name}, ${b.lastChild.textContent}`);
+    b.setAttribute('aria-label', `${friendOf(ci).name}, ${CAST[ci].trait}, ${b.lastChild.textContent}`);
   });
 }
 $('bSurprise').addEventListener('click', surpriseGuest);
 $('bInvite').addEventListener('click', surpriseGuest);
 $('bHome').addEventListener('click', everyoneHome);
+function gangUI() { const b = $('bGang'); b.textContent = 'Friends play along: ' + (gangOn ? 'on' : 'off'); b.setAttribute('aria-pressed', gangOn); b.classList.toggle('lit', gangOn); }
+$('bGang').addEventListener('click', () => { gangOn = !gangOn; store.set('lofi.gang', gangOn); gangUI(); renderCast(); toast(gangOn ? 'Friends join in on the next bar' : 'Friends are just listening'); });
+gangUI();
 for (const ci of [...new Set([].concat(store.get('lofi.guests', [])))].filter(i => CAST[i]).slice(0, MAX_GUESTS)) guests.push({ ci, x: 0, tx: 0, spot: 0, face: 1, act: 'here', move: 'bop', bars: 2, ex: 0, wait: 0, icon: null, iconT: 0, said: true });
 
 addLove(0); updGroove();
@@ -3435,7 +3546,7 @@ if (!ARTIFACT && 'serviceWorker' in navigator && (location.protocol === 'https:'
 requestAnimationFrame(frame);
 
 window.__lofi = { S, B, V, pet, Q, errs, parts, tune, power, tossFish, doTrick, nextDance, STATIONS, SCENES, studio, noteOn, noteOff, pipSolo, toggleRec, crate, saveCurrent, compose, compose3, POOLS3, swingStep, nearestStep, skipSong, shareCode, readShared, parseCode, playEntry, shareEntry,
-  computePose, CAST, guests, invite, surpriseGuest, everyoneHome, portraits, stepCi, ORDER, riff, addPasted, toggleTape, get playing() { return playing; }, get AC() { return AC; }, get fish() { return fish; }, get analyser() { return analyser; } };
+  computePose, CAST, DUOS, harmonize, guests, invite, surpriseGuest, everyoneHome, portraits, stepCi, ORDER, riff, addPasted, toggleTape, get playing() { return playing; }, get AC() { return AC; }, get fish() { return fish; }, get analyser() { return analyser; } };
 })();
 </script>
 </body>

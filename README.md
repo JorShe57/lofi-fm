@@ -61,4 +61,6 @@ The scene is 320 x 180 pixel art. `present()` samples an oversized painting once
 Add the new station at the **end** of `STATIONS`, `SCENES`, `CAST`, `POOLS3` and `MIX3`, in the same order. Saved songs remember a station by its position, so never insert or reorder. `ORDER` keeps the Studio last on the dial.
 
 - `SCENES[i].friend` is the character who lives there. `spots` are the four places guests stand.
-- `CAST[i]` holds a character's name, lines and instrument. While a character is a guest, `AWAY` is true: their draw function should skip bulky props and must not call `spawn()`.
+- `CAST[i]` holds a character's name, personality (`trait`, lines, favorite `moves`, walking `pace`, dance size `amp`) and music (`inst`, `role`, `reg` = lowest note, `part` = a two-bar rhythm where digits are steps up the current chord and `-` holds). `DUOS` holds lines two friends trade.
+- `gangPlays()` adds guests on top of any song without using its random draws, so saved songs don't change.
+- While a character is a guest, `AWAY` is true: their draw function should skip bulky props and must not call `spawn()`.
