@@ -1,7 +1,7 @@
 {
   "name": "LO-FI.FM · Pip's Radio",
   "short_name": "LO-FI.FM",
-  "description": "A pixel lo-fi radio with 11 stations and Pip the penguin. Jam with Pip, save songs, share them with friends.",
+  "description": "A pixel lo-fi radio with 17 stations and Pip the penguin. Invite friends over, jam with Pip, save songs, share them with friends.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

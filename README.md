@@ -1,6 +1,6 @@
 # LO-FI.FM · Pip's Radio
 
-A pixel-art lo-fi radio with 11 generative stations, Pip the penguin, a studio where you jam with Pip, a record crate for saving songs, and share links.
+A pixel-art lo-fi radio with 17 generative stations, Pip the penguin, 17 friends you can invite to hang out, a studio where you jam with Pip, a record crate for saving songs, and share links.
 
 It is a static site with no build step and no server code. Everything runs in the browser.
 
@@ -13,6 +13,7 @@ It is a static site with no build step and no server code. Everything runs in th
 | `sw.js` | Service worker: offline play and fast reloads |
 | `icons/` | App icons (Pip) |
 | `og-image.png` | Preview image shown when a link is shared in iMessage, Discord, etc. |
+| `make-artifact.py` | Rebuilds the Claude artifact copy in `artifact import for claude/` (local only) |
 | `index-v*.html` | Older versions, kept locally and not deployed (see `.gitignore`) |
 
 ## Hosting: GitHub Pages
@@ -54,3 +55,10 @@ Don't edit the pools or the order of random draws in an existing recipe, or ever
 ## Graphics
 
 The scene is 320 x 180 pixel art. `present()` samples an oversized painting once per art pixel, so edges stay hard, then enlarges it by a whole number. Use `R()` for boxes and `pat()` for sprites. Keep it pixel art: no smooth vector look.
+
+## Adding a station or character
+
+Add the new station at the **end** of `STATIONS`, `SCENES`, `CAST`, `POOLS3` and `MIX3`, in the same order. Saved songs remember a station by its position, so never insert or reorder. `ORDER` keeps the Studio last on the dial.
+
+- `SCENES[i].friend` is the character who lives there. `spots` are the four places guests stand.
+- `CAST[i]` holds a character's name, lines and instrument. While a character is a guest, `AWAY` is true: their draw function should skip bulky props and must not call `spawn()`.
