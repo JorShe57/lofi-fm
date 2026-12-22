@@ -43,7 +43,7 @@ Don't edit the pools or the order of random draws in an existing recipe, or ever
 ## Where saved data lives
 
 - Saved songs (the crate), studio loops, Pip's love count and settings live in each phone's `localStorage`. They stay on that device and browser.
-- **Sharing needs no server.** A share link has the whole song encoded after `#s=`. A radio song is a station plus a random seed, about 80 characters. A studio loop is its notes, usually a few hundred characters.
+- **Sharing needs no server.** A share link has the whole song encoded after `#s=`. A radio song is a station plus a random seed, about 80 characters. A studio loop is its notes, usually a few hundred characters. If friends were over when the song was saved, they ride along as `g` (their station numbers) and walk in when the song is played.
 - Tapes (recorded audio) stay in memory until the page is closed. Save or share them before closing.
 
 ## Phone notes
@@ -60,8 +60,18 @@ The scene is 320 x 180 pixel art. `present()` samples an oversized painting once
 
 Add the new station at the **end** of `STATIONS`, `SCENES`, `CAST`, `POOLS3` and `MIX3`, in the same order. Saved songs remember a station by its position, so never insert or reorder. `ORDER` keeps the Studio last on the dial.
 
-- `SCENES[i].friend` is the character who lives there. `spots` are the four places guests stand.
+- `SCENES[i].friend` is the character who lives there. `spots` are the four places guests stand. Add one more number to `SPOT5` for the fifth guest (unlocked at 75 love), and one line to `YUM` for what the character says when they get a fish.
 - `CAST[i]` holds a character's name, personality (`trait`, lines, favorite `moves`, walking `pace`, dance size `amp`) and music (`inst`, `role`, `reg` = lowest note, `part` = a two-bar rhythm where digits are steps up the current chord and `-` holds). `DUOS` holds lines two friends trade.
 - `chat(ci, text)` makes a character talk: it fills the panel and shows a speech bubble above them (`placeBubble()`), one speaker at a time.
 - `gangPlays()` adds guests on top of any song without using its random draws, so saved songs don't change.
+- `askSolo(ci)` queues a two-bar solo for a character (tapping them in the picture does this). `playSolo()` writes it with `Math.random` only, so it never touches a song's own random draws.
 - While a character is a guest, `AWAY` is true: their draw function should skip bulky props and must not call `spawn()`.
+
+## Around the music
+
+- **Phone layout.** Under 760 px wide the picture sticks to the top (`.stage`) and the panels become four tabs. Each panel carries `data-tab="radio|friends|pip|crate"`; `setTab()` switches. On wide screens every panel shows.
+- **The picture.** `pointerdown/move/up` on the canvas handle swipes (change station) and dragging a guest; the `click` handler handles taps. A tap on a character picks them (`pickFriend`): they solo, and the next fish goes to them.
+- **Love unlocks.** `UNLOCKS` lists what each love level opens: hats (`drawHat`, worn through Pip's closet), dances (also in `MOVES` with a `need`), and the fifth guest spot (`maxGuests()`).
+- **After dark.** `NIGHT` gives the daylight rooms (Bossa Beach, Zen Garden, Cloud Nine) a night version by the clock: a tint, stars, and what should still glow. Every other room is already set at night.
+- **Sleep timer.** `setSleep(minutes)` sets the time; `setVol()` writes the 30 second fade onto the audio clock so it still happens when a phone slows the page down.
+- **First visit.** `TIPS` are three one-line tips under the picture. Each disappears when the listener does it; `lofi.tips` in `localStorage` remembers what is left.

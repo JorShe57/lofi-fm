@@ -66,12 +66,12 @@
   .hud > div { background: rgba(10,6,14,.62); border-radius: 7px; padding: 4px 10px; }
   .hud .sec { font-size: 11px; letter-spacing: 2px; padding: 6px 10px; }
   .toast {
-    position: absolute; left: 50%; top: 15%; transform: translateX(-50%) translateY(-8px);
+    position: absolute; left: 0; right: 0; top: 15%; margin: 0 auto; width: -webkit-fit-content; width: fit-content; max-width: calc(100% - 16px); transform: translateY(-8px);
     padding: 8px 14px; background: rgba(10,6,14,.82); border: 1px solid var(--hot); border-radius: 6px;
-    font-size: 12px; letter-spacing: 2px; text-transform: uppercase; opacity: 0; pointer-events: none; white-space: nowrap;
+    font-size: 12px; line-height: 1.45; letter-spacing: 2px; text-transform: uppercase; text-align: center; opacity: 0; pointer-events: none;
     transition: opacity .25s, transform .25s;
   }
-  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.show { opacity: 1; transform: translateY(0); }
   .say {                                                 /* speech bubble: placeBubble() keeps it above whoever is talking */
     --px: clamp(2px, .32vw, 3px); position: absolute; left: 0; top: 0; width: max-content; max-width: min(46%, 270px); padding: 6px 9px; pointer-events: none;
     background: #fff; color: #17111c; font-size: clamp(10px, 1.35vw, 14px); font-weight: 600; line-height: 1.3; text-align: center; overflow-wrap: break-word;
@@ -265,6 +265,66 @@
   @media (prefers-reduced-motion: reduce) {
     .overlay .pwr, .onair.live i { animation: none; }
   }
+
+  /* every tap answers right where you tapped */
+  button:active { transform: translateY(1px) scale(.97); }
+  #bSave .hrt { display: inline-block; }
+  #bSave.pop .hrt { animation: pop .34s cubic-bezier(.3, 1.5, .5, 1); }
+  @keyframes pop { 45% { transform: scale(1.4); } }
+  .rec-btns button.ok { border-color: var(--c); color: var(--c); font-size: 11px; }
+  #bHome.undo { border-color: var(--hot); color: var(--hot); }
+  .pal.full, button.off { opacity: .5; }
+  .lbl { display: block; font-size: 10.5px; letter-spacing: 3px; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+  .gap { margin-top: 18px; }
+  .band.hint { margin-top: 6px; font-size: 11px; }
+  .vol.gvol { margin: 12px 0 0; text-transform: uppercase; }
+  .vol.gvol input { flex: 1 1 0; min-width: 0; width: auto; }
+  /* Pip's closet: what love has unlocked */
+  .pet label.gap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }   /* the hint drops under the label when it does not fit beside it */
+  .pet label span { letter-spacing: 1px; text-transform: none; }
+  .closet { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip.locked { opacity: .55; border-style: dashed; }
+  .perks { margin: 10px 0 0; font-size: 11px; line-height: 1.7; color: var(--dim); }
+  .perks b { color: var(--ink); font-weight: 600; }
+  /* first visit: one tip at a time, right under the picture */
+  .tip { display: flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 6px 6px 12px; border: 1px dashed var(--hot); border-radius: 10px; background: var(--panel); font-size: 12px; line-height: 1.35; }
+  .tip[hidden] { display: none; }
+  .tip b { color: var(--hot); white-space: nowrap; font-size: 10.5px; letter-spacing: 2px; text-transform: uppercase; }
+  .tip span { flex: 1; min-width: 0; }
+  .tip button { padding: 6px 10px; font-size: 10.5px; white-space: nowrap; }
+  .crt canvas { touch-action: pan-y; }                    /* sideways swipes on the picture change the station; up and down still scrolls the page */
+
+  /* phones: the picture stays put and the panels become four tabs */
+  .tabs { display: none; }
+  @media (max-width: 760px) {
+    body { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+    body::before { content: ''; position: fixed; z-index: 29; left: 0; right: 0; top: 0; height: env(safe-area-inset-top, 0px); background: var(--bg); }
+    body[data-tab="radio"] [data-tab]:not([data-tab="radio"]), body[data-tab="friends"] [data-tab]:not([data-tab="friends"]),
+    body[data-tab="pip"] [data-tab]:not([data-tab="pip"]), body[data-tab="crate"] [data-tab]:not([data-tab="crate"]) { display: none; }
+    .deck, .studio { margin-top: 10px; }
+    .deck { gap: 10px; }
+    .tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; z-index: 40; left: 0; right: 0; margin: 0 auto;
+      bottom: calc(10px + env(safe-area-inset-bottom)); width: min(430px, calc(100% - 20px)); padding: 5px; border-radius: 999px;
+      background: rgba(28,22,34,.96); border: 1px solid var(--faint); box-shadow: 0 14px 30px -8px #000;
+    }
+    .tabs button { position: relative; z-index: 1; min-height: 46px; padding: 6px 2px; border: 0; background: none; box-shadow: none; border-radius: 999px; letter-spacing: 1.5px; color: var(--dim); transition: color .2s, transform .1s; }
+    .tabs button[aria-current="true"] { color: #17111c; font-weight: 700; }
+    .tabs i { position: absolute; left: 5px; top: 5px; bottom: 5px; width: calc((100% - 10px) / 4); border-radius: 999px; background: var(--hot); transform: translateX(calc(var(--i, 0) * 100%)); transition: transform .22s cubic-bezier(.3, .7, .2, 1), background .4s; }
+  }
+  @media (max-width: 760px) and (min-height: 600px) {
+    .stage { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 30; padding: 4px 0 6px; margin-top: -4px; background: var(--bg); }
+    .stage::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; background: linear-gradient(var(--bg), transparent); pointer-events: none; }
+  }
+  @media (hover: none) and (pointer: coarse) {
+    button { min-height: 44px; }
+    .rec-btns button { min-height: 44px; min-width: 44px; }
+    .chip { min-height: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .tabs i, .toast { transition: none; }
+    #bSave.pop .hrt { animation: none; }
+  }
 </style>
 </head>
 <body>
@@ -275,6 +335,7 @@
     <div class="clock" id="clock"></div>
   </header>
 
+  <div class="stage" id="stage">
   <div class="tv">
     <div class="crt">
       <canvas id="screen" width="320" height="180" aria-label="Pip the penguin's pixel world"></canvas>
@@ -297,8 +358,10 @@
       <canvas id="eq" width="200" height="22"></canvas>
     </div>
   </div>
+  <div class="tip" id="tip" hidden><b id="tipN"></b><span id="tipTxt"></span><button id="tipSkip">Skip tips</button></div>
+  </div>
 
-  <section class="studio" id="studio" hidden>
+  <section class="studio" id="studio" data-tab="radio" hidden>
     <div class="shead"><span>Pip's Studio &middot; you play, Pip jams</span><span id="loopInfo">No loop yet</span></div>
     <div class="srow"><span class="cap">Your sound</span><div class="chips" id="instChips"></div></div>
     <div class="srow"><span class="cap">Backing</span><div class="chips" id="styleChips"></div></div>
@@ -319,25 +382,26 @@
     <div class="shint">White keys always fit the chords &middot; black keys add spice &middot; play a short phrase and pause &mdash; Pip answers it</div>
   </section>
 
-  <div class="deck">
-    <section class="panel transport">
+  <div class="deck" id="deck">
+    <section class="panel transport" data-tab="radio">
       <button id="power"><kbd>Space</kbd>Power</button>
       <button id="prev" aria-label="Previous station">&#9664; Tune</button>
       <button id="next" aria-label="Next station">Tune &#9654;</button>
       <button id="skip"><kbd>N</kbd>New song</button>
       <button id="auto"><kbd>A</kbd>Auto-DJ</button>
       <button id="bInvite"><kbd>G</kbd>Invite a friend</button>
-      <button id="bSave">&#9829; Save song</button>
+      <button id="bSave"><span class="hrt">&#9829;</span> <span id="saveLbl">Save song</span></button>
       <button id="bTape">&#9679; Tape</button>
+      <button id="bSleep">Sleep: off</button>
       <label class="vol">VOL <input type="range" id="vol" min="0" max="1" step="0.01" value="0.7"></label>
     </section>
 
-    <section class="panel dial">
+    <section class="panel dial" data-tab="radio">
       <h3><span>Stations</span><span class="hk">1&ndash;0, shift 1&ndash;6, &minus;</span></h3>
       <div class="stations" id="stations"></div>
     </section>
 
-    <section class="panel pet">
+    <section class="panel pet" data-tab="pip">
       <h3><span>Pip &middot; your lo-fi pal</span><span id="bond">new friend</span></h3>
       <div class="row">
         <div><label>Love</label><div class="love" id="love">0 &#9829;</div></div>
@@ -350,22 +414,27 @@
         <button id="bTrick"><kbd>K</kbd>Trick</button>
         <button id="bDance"><kbd>D</kbd>Dance</button>
       </div>
-      <label class="gap">What the gang is saying</label>
+      <label class="gap">Pip's closet <span id="nextUp"></span></label>
+      <div class="closet" id="closet"></div>
+      <p class="perks" id="perks"></p>
+    </section>
+
+    <section class="panel hang" data-tab="friends">
+      <h3><span>Hangout &middot; tap to invite</span><span id="hangCount">Room for 4</span></h3>
+      <div class="cast" id="cast"></div>
+      <p class="band" id="band"></p>
+      <p class="band hint">In the picture: tap a friend for a solo, drag them to a new spot, or tap one and then Fish to feed them.</p>
+      <span class="lbl gap">What the gang is saying</span>
       <div class="chat" id="chat" aria-live="polite">Pip would love some company.</div>
       <div class="btns two">
         <button id="bSurprise">Surprise guest</button>
         <button id="bHome">Everyone home</button>
         <button id="bGang" class="wide" aria-pressed="true">Friends play along: on</button>
       </div>
+      <label class="vol gvol">Friends vol <input type="range" id="gvol" min="0" max="1.4" step="0.05" value="1"></label>
     </section>
 
-    <section class="panel hang">
-      <h3><span>Hangout &middot; tap to invite</span><span id="hangCount">Room for 4</span></h3>
-      <div class="cast" id="cast"></div>
-      <p class="band" id="band"></p>
-    </section>
-
-    <section class="panel crate" id="crate">
+    <section class="panel crate" id="crate" data-tab="crate">
       <h3><span>Pip's record crate</span><span id="crateCount">0 saved</span></h3>
       <div class="addsong"><input id="songIn" type="text" placeholder="Paste a song link from a friend" aria-label="Song link" autocomplete="off" spellcheck="false"><button id="songAdd">Add song</button></div>
       <div class="crate-list" id="crateList"></div>
@@ -376,8 +445,16 @@
   <div class="keys" id="keysHint">
     <kbd>Space</kbd>power &nbsp; <kbd>&larr;</kbd><kbd>&rarr;</kbd>tune &nbsp; <kbd>1</kbd>&ndash;<kbd>0</kbd><kbd>&minus;</kbd>stations &nbsp;
     <kbd>T</kbd>toss a fish &nbsp; <kbd>K</kbd>trick &nbsp; <kbd>D</kbd>next dance &nbsp; <kbd>N</kbd>new song &nbsp; <kbd>A</kbd>auto-dj &nbsp; <kbd>G</kbd>surprise guest<br>
-    click Pip for a trick &middot; click the ground to send Pip there &middot; click any friend to say hi &middot; click the sky to play a note
+    click Pip for a trick &middot; click the ground to send Pip there &middot; click a friend for a solo, drag one to move them &middot; drag the picture sideways to change stations &middot; click the sky to play a note
   </div>
+
+  <nav class="tabs" id="tabs" aria-label="Sections">
+    <i></i>
+    <button data-go="radio">Radio</button>
+    <button data-go="friends">Friends</button>
+    <button data-go="pip">Pip</button>
+    <button data-go="crate">Crate</button>
+  </nav>
 </div>
 
 <script>
@@ -645,9 +722,15 @@ function initAudio() {
   stBus.out.gain.value = 1.9; stBus.d.gain.value = .5; stBus.r.gain.value = .6;
   stBus.out.connect(master); stBus.d.connect(dly); stBus.r.connect(revIn);
 }
-function setVol(slow) {
+let sleepAt = 0, sleepMin = 0, sleepT = 0;                // sleep timer: when the music should be off (clock time, 0 = no timer)
+const SLEEP_FADE = 30;
+function setVol(slow) {                                  // also writes the sleep timer's fade onto the audio clock, so it still happens if the phone slows this page down
   if (!AC) return;
-  master.gain.setTargetAtTime(parseFloat($('vol').value) * .85, AC.currentTime, slow ? .5 : .03);
+  const g = master.gain, now = AC.currentTime, v = parseFloat($('vol').value) * .85, left = sleepAt ? (sleepAt - Date.now()) / 1000 : 0;
+  g.cancelScheduledValues(now);
+  if (left > 0 && left <= SLEEP_FADE) { g.setValueAtTime(v * left / SLEEP_FADE, now); g.linearRampToValueAtTime(0, now + left); return; }
+  g.setTargetAtTime(v, now, slow ? .5 : .03);
+  if (left > 0) { g.setValueAtTime(v, now + left - SLEEP_FADE); g.linearRampToValueAtTime(0, now + left); }
 }
 function mkSess(st) {
   const s = { out: AC.createGain(), d: AC.createGain(), r: AC.createGain() };
@@ -1247,14 +1330,15 @@ function scheduleBar3(b, t, st, BR) {
       for (let i = 0; i < 16; i += ev2) play(mus, L.inst, T(i), ch.n[seq[(i / ev2) % seq.length] % ch.n.length] + (L.oct || 0), step * ev2 * (L.len || .9), X.m * (L.vel || 1) * (i % 4 === 0 ? 1 : i % 2 === 0 ? .75 : .6) * hum(), i % 8 < 4 ? -.2 : .2);
     }
   }
-  // melody
+  // melody (it steps back while a friend takes a solo)
+  const hush = !end && soloHere() ? .3 : 1;
   if (st.lead && BR && BR.mel) for (const n of BR.mel) {
-    play(s, st.lead.inst, T(n.s), n.m + st.lead.oct, n.d * step * .92, X.l * st.lead.vel * (n.s % 8 === 0 ? 1 : n.s % 4 === 0 ? .94 : .86) * hum() * (sec === 'break' ? .8 : 1), .08);
+    play(s, st.lead.inst, T(n.s), n.m + st.lead.oct, n.d * step * .92, X.l * st.lead.vel * (n.s % 8 === 0 ? 1 : n.s % 4 === 0 ? .94 : .86) * hum() * (sec === 'break' ? .8 : 1) * hush, .08);
     ev.push({ t: T(n.s), k: 'note' });
   }
   if (st.studio) studioBar(b, t, s, T, step, ev);
-  const choir = gangPlays({ t, T, step, sec, sb, ch, mel: BR && BR.mel, bus: s, ev, lvl: X.l * (st.studio ? .75 : .85), end });
-  ev.push({ t, k: 'bar', b, sb, sec, choir });
+  const GP = { t, T, step, sec, sb, ch, mel: BR && BR.mel, bus: s, ev, lvl: X.l * (st.studio ? .75 : .85), end, scale: st.scale }, choir = gangPlays(GP);
+  ev.push({ t, k: 'bar', b, sb, sec, choir, solo: GP.solo });
   for (let i = 0; i < 4; i++) ev.push({ t: t + i * beat, k: 'beat', i, sb, sec, dur: beat, kick: !!vel(K[i * 4]) });
   Q.push(...ev); Q.sort((a, z) => a.t - z.t);
 }
@@ -1264,8 +1348,31 @@ function scheduleBar3(b, t, st, BR) {
    Their own part: each friend has a rhythm and sound from their home (CAST[i].part, digits = steps up the current chord).
    Harmony: when the melody comes around again, everyone sings its rhythm together, each on a different note of the chord.
    ===================================================================== */
-let gangOn = store.get('lofi.gang', true) !== false;
+let gangOn = store.get('lofi.gang', true) !== false, gangVol = (v => v >= 0 && v <= 1.4 ? v : 1)(+store.get('lofi.gangvol', 1));
 const pc12 = x => ((x % 12) + 12) % 12;
+// A solo: tap someone in the picture and they get the next two bars to themselves. It rolls Math.random only (never the song's own dice), so saved songs stay the same.
+let soloQ = null;
+const SOLO_A = ['x-x-x.x-x---x-x.', 'x.x-x-x.x-x-x---', '..x-x-x-x.x-x-x-', 'x--x--x-x--x--x-', 'x-x.x-x-..x-x-x-'], SOLO_B = ['x-x-x-x-x-------', 'x.x-x-x---x-----', '..x-x-x-x---x---', 'x--x--x-x-------'], SOLO_SLOW = ['x---x---x-------', 'x-----x-x-------', '..x---x---x-----'];
+function soloHere() { if (soloQ && (gangVol <= 0 || (soloQ.ci !== S.ci && !guests.some(g => g.ci === soloQ.ci && g.act !== 'leave')))) soloQ = null; return soloQ; }   // nobody solos with the friends turned all the way down
+function askSolo(ci) { if (playing && gangVol > 0 && !(soloQ && soloQ.ci === ci)) soloQ = { ci, left: 2 }; }
+function playSolo(q, o, sing) {                          // bar one is a phrase, bar two answers it and lands on the chord
+  const { T, step, ch, scale } = o, ci = q.ci, last = q.left === 1, tones = ch.n.map(pc12), pcs = [...new Set((scale || ch.n).map(pc12))], reg = CAST[ci].reg, pool = [];
+  for (let m = reg - 3; m <= reg + 14; m++) if (pcs.includes(pc12(m))) pool.push(m);
+  if (pool.length < 4) { pool.length = 0; for (let m = reg - 5; m <= reg + 16; m++) if (tones.includes(pc12(m))) pool.push(m); }
+  if (--q.left <= 0) soloQ = null;
+  if (pool.length < 4) return;
+  const cell = readCell(pick(CAST[ci].pace < .9 ? SOLO_SLOW : last ? SOLO_B : SOLO_A));
+  let i = q.at ?? Math.max(1, pool.findIndex(m => m >= reg + 3)), dir = Math.random() < .6 ? 1 : -1;
+  cell.forEach((n, k) => {
+    if (k) { i += dir * pick([1, 1, 2]); if (Math.random() < .3) dir = -dir; }
+    if (i > pool.length - 2) { i = pool.length - 2; dir = -1; } if (i < 1) { i = 1; dir = 1; }
+    let m = pool[i]; const land = last && k === cell.length - 1;
+    if (land || n.s % 8 === 0 || n.d >= 3) { for (let x = 0; x < 7; x++) { if (tones.includes(pc12(m - x))) { m -= x; break; } if (tones.includes(pc12(m + x))) { m += x; break; } } }
+    else if (!tones.includes(pc12(m))) { if (tones.includes(pc12(m - 1))) m -= 1; else if (tones.includes(pc12(m + 1))) m += 1; }
+    sing(ci, T(n.s), m, Math.max(n.d, 1.5) * step * .92, (land ? .7 : .62) * (n.s % 4 ? .88 : 1), 0, true);
+  });
+  q.at = i;
+}
 function chordStack(ch, from, n) {                       // the next n chord notes at or above `from`
   const pcs = ch.n.map(pc12), o = []; for (let m = from; o.length < n && m < from + 40; m++) if (pcs.includes(pc12(m))) o.push(m); return o;
 }
@@ -1277,13 +1384,14 @@ function harmonize(m, ch, k) {                           // k different chord no
 }
 function gangPlays(o) {                                  // one bar. Returns true when everybody is harmonizing. The 5 s rule keeps friends playing when the screen is off and nobody can be seen walking in
   const { t, T, step, sec, sb, ch, mel, bus, ev, lvl, end } = o;
-  if (!gangOn || (STATIONS[S.ci].studio && studio.style === 'off')) return false;
-  const band = guests.filter(g => (g.act === 'here' || (g.act === 'come' && performance.now() - g.since > 5000)) && g.ci !== S.ci).map(g => g.ci).sort((a, b) => CAST[b].reg - CAST[a].reg);
-  if (!band.length || (sec === 'intro' && sb < 2)) return false;
-  const sing = (ci, at, m, d, v, pan) => {
-    const inst = CAST[ci].inst; INST[inst](bus, Math.max(at - (LAG[inst] || 0), AC.currentTime), m, d, lvl * (LEADV[inst] || 1) * v * (.94 + Math.random() * .06), pan);
+  const sing = (ci, at, m, d, v, pan, solo) => {          // a solo is always heard, even with the friends slider all the way down
+    const inst = CAST[ci].inst; INST[inst](bus, Math.max(at - (LAG[inst] || 0), AC.currentTime), m, d, lvl * (solo ? Math.max(gangVol, .5) : gangVol) * (LEADV[inst] || 1) * v * (.94 + Math.random() * .06), pan);
     ev.push({ t: at, k: 'sing', ci, m });
   };
+  const q = !end && soloHere(); if (q) { o.solo = q.ci; playSolo(q, o, sing); return false; }
+  if (!gangOn || gangVol <= 0 || (STATIONS[S.ci].studio && studio.style === 'off')) return false;
+  const band = guests.filter(g => (g.act === 'here' || (g.act === 'come' && performance.now() - g.since > 5000)) && g.ci !== S.ci).map(g => g.ci).sort((a, b) => CAST[b].reg - CAST[a].reg);
+  if (!band.length || (sec === 'intro' && sb < 2)) return false;
   const panOf = i => band.length < 2 ? .25 : -.45 + .9 * i / (band.length - 1);
   if (end || sec === 'break') {                          // breakdown: a soft chord, one friend at a time
     const st = chordStack(ch, 57, band.length + 1); if (!end && sb % 2) return false;
@@ -1365,7 +1473,7 @@ function scheduleBar(b, t) {
     }
   }
   // lead melody
-  const motif = BR ? BR.motif : (sec === 'drop' || sec === 'break' || (sec === 'main' && sb >= 8)) ? S.motif : null;
+  const motif = BR ? BR.motif : (sec === 'drop' || sec === 'break' || (sec === 'main' && sb >= 8)) ? S.motif : null, hush = soloHere() ? .3 : 1;
   if (st.lead && motif) {
     const half = sb % 2;
     for (const n of motif) {
@@ -1373,14 +1481,14 @@ function scheduleBar(b, t) {
       if (sec === 'break' && n.s % 8 !== 0 && S.rng() < .5) continue;
       const tt = T(n.s % 16);
       const m0 = st.scale[n.deg];
-      INST[st.lead.inst](s, tt, (BR ? fitNote(m0, ch, n.d) : m0) + (st.lead.oct || 0), n.d * step * .9, (st.lead.vel || 1) * hum() * (sec === 'break' ? .75 : 1), rand(-.25, .25));
+      INST[st.lead.inst](s, tt, (BR ? fitNote(m0, ch, n.d) : m0) + (st.lead.oct || 0), n.d * step * .9, (st.lead.vel || 1) * hum() * (sec === 'break' ? .75 : 1) * hush, rand(-.25, .25));
       ev.push({ t: tt, k: 'note' });
     }
   }
   if (st.studio) studioBar(b, t, s, T, step, ev);
   const tune1 = motif && st.lead ? motif.filter(n => (n.s >> 4) === sb % 2).map(n => ({ s: n.s % 16, d: n.d, m: (BR ? fitNote(st.scale[n.deg], ch, n.d) : st.scale[n.deg]) })) : null;
-  const choir = gangPlays({ t, T, step, sec, sb, ch, mel: tune1, bus: s, ev, lvl: 1 });
-  ev.push({ t, k: 'bar', b, sb, sec, choir });
+  const GP = { t, T, step, sec, sb, ch, mel: tune1, bus: s, ev, lvl: 1, scale: st.scale }, choir = gangPlays(GP);
+  ev.push({ t, k: 'bar', b, sb, sec, choir, solo: GP.solo });
   for (let i = 0; i < 4; i++) ev.push({ t: t + i * beat, k: 'beat', i, sb, sec, dur: beat, kick: !!(kicksOn && D && D.k[i * 4] !== '.') });
   Q.push(...ev); Q.sort((a, z) => a.t - z.t);
 }
@@ -1393,6 +1501,7 @@ function pushTitle(t) {
 function scheduler() {
   if (!AC || !playing) return;
   drain();                                     // keep state moving even if the tab is in the background
+  if (sleepAt && Date.now() >= sleepAt) { setSleep(0, true); power(false); toast('Sleep timer done \u00B7 good night'); return; }
   const ahead = document.hidden ? 2.5 : .4;    // background timers are throttled, so schedule further ahead
   const late = AC.currentTime - S.nextBar;      // if the phone froze us past a bar line, rejoin on the next one instead of cramming late notes together
   if (late > .03) { const n = Math.ceil((late + .05) * songSt().bpm / 240); S.nextBar += n * 240 / songSt().bpm; S.bar += n; }
@@ -1566,6 +1675,24 @@ const MAPLE = (() => { const r = seeded(107); return Array.from({ length: 26 }, 
 const KELP = [{ x: 100, h: 72 }, { x: 112, h: 50 }, { x: 176, h: 62 }, { x: 266, h: 78 }, { x: 278, h: 54 }];
 const SCHOOL = Array.from({ length: 10 }, (_, i) => ({ ox: (i * 7) % 26, oy: ((i * 11) % 13) - 6 }));
 const FIREFLIES = (() => { const r = seeded(88); return Array.from({ length: 26 }, () => ({ cx: 20 + r() * 280, cy: 40 + r() * 110, rx: 6 + r() * 16, ry: 4 + r() * 10, a: .3 + r() * .7, b: .3 + r() * .7, p: r() * 6.28 })); })();
+
+/* =====================================================================
+   AFTER DARK: most rooms are already set at night. The three daylight ones (Bossa Beach, Zen Garden, Cloud Nine) follow the clock:
+   after sunset the scenery is tinted dark, stars come out in the open sky and anything that should still glow is lit again.
+   ===================================================================== */
+let NK = 0, nightForce = null;                           // NK: 0 = day, 1 = night
+function nightNow() { if (nightForce != null) return nightForce; const d = new Date(), h = d.getHours() + d.getMinutes() / 60; return h >= 20.5 || h < 5 ? 1 : h >= 18 ? (h - 18) / 2.5 : h < 7 ? (7 - h) / 2 : 0; }
+const skyStars = (n, x0, x1, y0, y1, seed, skip) => { const r = seeded(seed), o = []; while (o.length < n) { const s = { x: (x0 + r() * (x1 - x0)) | 0, y: (y0 + r() * (y1 - y0)) | 0, p: r() * 6.28, s: r() < .1 ? 2 : 1 }; if (!skip || Math.hypot(s.x - skip[0], s.y - skip[1]) > skip[2]) o.push(s); } return o; };
+const NIGHT = {                                          // keyed by station number
+  3: { tint: [96, 104, 180], stars: skyStars(36, 64, 290, 4, 66, 301) },
+  13: { tint: [100, 98, 172], stars: skyStars(30, 72, 236, 4, 58, 302, [128, 62, 26]), lit(k) { c.globalAlpha = k; R(51, 121, 8, 7, '#ffcf6b'); c.globalAlpha = 1; glow(55, 124, 26, '#ffb347', k * (.45 + B.pulse * .2)); } },
+  14: { tint: [74, 84, 158], stars: skyStars(34, 4, 316, 3, 24, 303), lit(k) { glow(70, 20, 30, '#dfe6ff', k * .4); c.globalAlpha = k; disc(70, 20, 9, '#f4f6ff'); disc(67, 18, 2, '#d5daf0'); disc(73, 23, 1.5, '#d5daf0'); c.globalAlpha = 1; } },
+};
+function nightPass(t) {                                  // runs right after the background, before anyone is drawn, so the characters stay bright
+  const N = NIGHT[V.ci]; if (!N || NK <= 0) return;
+  c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgb(${N.tint.map(v => Math.round(255 - (255 - v) * NK))})`; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
+  drawStars(N.stars, t, NK); if (N.lit) N.lit(NK);
+}
 
 /* =====================================================================
    SCENES
@@ -2263,7 +2390,7 @@ const SCENES = [
     friend: { name: 'Nimbus the sheep', x: 244, ex: 0, hw: 15, hh: 26, y: t => 151 + Math.sin(t * .7) * 2, draw: drawSheep, duetX: 218 },
     bg(t) {
       c.fillStyle = vgrad(0, H, ['#5b8def', '#93b4ff', '#d3bdf7', '#ffc9dc', '#ffe6c9']); c.fillRect(0, 0, W, H);
-      glow(70, 48, 70, '#fff6d0', .55 + B.pulse * .12); disc(70, 48, 15, '#fff9df');
+      glow(70, 48, 70, '#fff6d0', (.55 + B.pulse * .12) * (1 - NK)); if (NK < 1) { c.globalAlpha = 1 - NK; disc(70, 48, 15, '#fff9df'); c.globalAlpha = 1; }   // the sun sets; nightPass() hangs a moon
       c.lineWidth = 3; ['#ff8f9c', '#ffd27a', '#a5e8a0', '#8cc4ff', '#c9a5ff'].forEach((col, i) => { c.globalAlpha = .5; c.strokeStyle = col; c.beginPath(); c.arc(196, 150, 118 - i * 3, Math.PI * 1.02, Math.PI * 1.98); c.stroke(); }); c.globalAlpha = 1;
       const puff = (x, y, s, a, b) => { for (const [dx, dy, r] of [[-14, 2, 7], [-5, -3, 9], [6, -2, 8], [15, 3, 6]]) disc(x + dx * s, y + dy * s + 2, r * s, b); for (const [dx, dy, r] of [[-14, 2, 7], [-5, -3, 9], [6, -2, 8], [15, 3, 6]]) disc(x + dx * s, y + dy * s, r * s, a); };
       for (let i = 0; i < 5; i++) puff(((i * 86 + t * (2 + i % 2)) % 400) - 40, 40 + (i * 37 % 60), .8 + (i % 3) * .2, '#ffffff', '#dfe0ff');
@@ -2359,18 +2486,29 @@ const MOVES = [
   { id: 'bop', name: 'The Bop' }, { id: 'step', name: 'Two-Step' }, { id: 'wave', name: 'Wing Wave' },
   { id: 'spin', name: 'Spin Cycle' }, { id: 'hop', name: 'Bunny Hop' }, { id: 'moon', name: 'Moonwalk' },
   { id: 'robot', name: 'The Robot' }, { id: 'twist', name: 'The Twist' }, { id: 'nod', name: 'Head Nod' }, { id: 'flap', name: 'Flappy Bird' },
+  { id: 'shimmy', name: 'The Shimmy', need: 20 }, { id: 'disco', name: 'Disco Point', need: 50 },     // need: love that unlocks it
 ];
+// What love unlocks, in order. hat: goes in Pip's closet. move: a new dance (also listed in MOVES). spot: room for one more friend.
+const UNLOCKS = [
+  { need: 10, kind: 'hat', id: 'party', name: 'Party hat' }, { need: 20, kind: 'move', id: 'shimmy', name: 'The Shimmy dance' }, { need: 30, kind: 'hat', id: 'top', name: 'Top hat' },
+  { need: 50, kind: 'move', id: 'disco', name: 'Disco Point dance' }, { need: 75, kind: 'spot', id: 'spot5', name: 'A fifth guest spot' }, { need: 100, kind: 'hat', id: 'prop', name: 'Propeller cap' },
+  { need: 150, kind: 'hat', id: 'wizard', name: 'Wizard hat' }, { need: 300, kind: 'hat', id: 'crown', name: 'Crown' },
+];
+const HATLIKE = ['cap', 'straw', 'winter', 'band', 'flowers', 'beret', 'engineer', 'glasses', 'kasa', 'aviator', 'cowboy', 'beanie'];   // room accessories a closet hat replaces
 const PROPS = { keytar: 'the keytar', sax: 'the sax', mic: 'the mic', guitar: 'the guitar', flute: 'the bamboo flute', violin: 'the violin' };
 const pet = { x: 120, h: 0, vh: 0, face: 1, act: 'sleep', move: 'bop', bars: 0, target: null, then: null, trick: null, lastTrick: '',
-  eat: 0, love: store.get('lofi.pip.love', 0), groove: 0, blink: 3, zT: 0, friendCD: 0, keyX: 160, hitL: 0, hitR: 0 };
-let fish = null;
+  eat: 0, love: store.get('lofi.pip.love', 0), groove: 0, blink: 3, zT: 0, friendCD: 0, keyX: 160, hitL: 0, hitR: 0, hat: '' };
+pet.hat = (h => UNLOCKS.some(u => u.kind === 'hat' && u.id === h && pet.love >= u.need) ? h : '')(store.get('lofi.pip.hat', ''));
+const maxGuests = () => pet.love >= 75 ? 5 : 4;
+const openMoves = () => MOVES.filter(m => !m.need || pet.love >= m.need);
+let fish = null, sel = null;                             // sel: the friend you tapped last. The next fish goes to them
 const SC = () => SCENES[V.ci];
 
 const mate = () => { const g = pet.mate != null && guestOf(pet.mate); return g && g.ci !== V.ci ? g : SC().friend; };      // who Pip is dancing with
 const mateName = () => { const g = mate(); return g.ci != null ? friendOf(g.ci).name : g.name; };
 function setAct(a) { pet.act = a; pet.target = null; pet.then = null; updDoing(); }
 function goTo(x, then) { const sc = SC(); pet.target = clamp(x, sc.minX, sc.maxX); pet.then = then; pet.act = 'walk'; updDoing(); }
-function pickMove() { let m; do { m = pick(MOVES).id; } while (m === pet.move); return m; }
+function pickMove() { let m; do { m = pick(openMoves()).id; } while (m === pet.move); return m; }
 function danceNow(bars) { if (SC().studio) { setAct('studio'); return; } setAct('dance'); pet.move = pickMove(); pet.bars = bars || ri(4, 8); updDoing(); }
 
 function director(e) {
@@ -2419,10 +2557,40 @@ function addGroove(v) {
   }
 }
 function addLove(n) {
-  pet.love += n; store.set('lofi.pip.love', pet.love);
+  const was = pet.love; pet.love += n; store.set('lofi.pip.love', pet.love);
   $('love').innerHTML = pet.love + ' &#9829;';
   const tiers = [[300, 'legend'], [150, 'soulmate'], [75, 'best friend'], [30, 'good pal'], [10, 'buddy'], [0, 'new friend']];
   $('bond').textContent = tiers.find(([k]) => pet.love >= k)[1];
+  if (n > 0) for (const u of UNLOCKS) if (was < u.need && pet.love >= u.need) setTimeout(() => celebrate(u), 2000);   // a beat later, so it is not hidden by whatever earned the love
+  updCloset();
+}
+function celebrate(u) {
+  toast(`Unlocked: ${u.name}!`); chime([72, 76, 79, 84, 88, 91], .07); burst(pet.x, SC().floor(V.t) - 22, 26, 'conf');
+  if (u.kind === 'hat') setHat(u.id);
+  else if (u.kind === 'move') { if (playing && !SC().studio && !pet.trick && !fish) { setAct('dance'); pet.move = u.id; pet.bars = 8; updDoing(); } }
+  else renderCast();
+}
+// Pip's closet
+const closetEls = {};
+function setHat(id) { pet.hat = id; store.set('lofi.pip.hat', id); updCloset(); }
+function buildCloset() {
+  const mk = (id, name, need) => {
+    const b = document.createElement('button'); b.className = 'chip'; $('closet').appendChild(b); closetEls[id] = { b, name, need };
+    b.addEventListener('click', () => {
+      if (pet.love < need) { toast(`${name} opens at ${need} \u2665 \u00B7 fish, tricks and saved songs earn love`); return; }
+      setHat(id); toast(id ? `Pip put on the ${name.toLowerCase()}` : 'Pip dresses for each room'); if (!pet.trick && pet.h === 0) pet.vh = 70;
+    });
+  };
+  mk('', 'Room style', 0); UNLOCKS.filter(u => u.kind === 'hat').forEach(u => mk(u.id, u.name, u.need));
+}
+function updCloset() {
+  for (const id in closetEls) {
+    const { b, name, need } = closetEls[id], open = pet.love >= need, on = open && pet.hat === id;
+    b.textContent = open ? name : `${name} \u00B7 ${need} \u2665`; b.classList.toggle('locked', !open); b.classList.toggle('lit', on); b.setAttribute('aria-pressed', on);
+  }
+  const next = UNLOCKS.find(u => pet.love < u.need);
+  $('nextUp').textContent = next ? `next: ${next.name.toLowerCase()} at ${next.need} \u2665` : 'everything unlocked';
+  $('perks').innerHTML = 'Love also unlocks: ' + UNLOCKS.filter(u => u.kind !== 'hat').map(u => pet.love >= u.need ? `<b>\u2713 ${u.name}</b>` : `${u.name} at ${u.need} \u2665`).join(' \u00B7 ');
 }
 function doTrick() {
   if (pet.trick || fish) return;
@@ -2434,11 +2602,26 @@ function doTrick() {
   chime([67, 72, 76, 79], .05);
   updDoing();
 }
+function whereIs(ci) {                                   // where a character is right now: the host at home, or a guest. null when they are not in the room
+  if (ci === V.ci) { const f = SC().friend, y = f.y(V.t); return { x: f.x, base: y, top: y - f.hh, f }; }
+  const g = guests.find(q => q.ci === ci && q.act !== 'leave'); return g ? { x: g.x, base: guestFloor(), top: guestFloor() - headTop(ci), g } : null;
+}
+function pickFriend(ci) { sel = { ci, at: V.ci, until: V.t + 10 }; updFish(); askSolo(ci); }
+function updFish() { $('bTreat').innerHTML = '<kbd>T</kbd>Fish' + (sel ? ' &rarr; ' + CAST[sel.ci].short : ''); }
 function tossFish() {
   if (fish) return;
-  const sc = SC();
-  fish = { x: clamp(pet.x + rand(-40, 40), sc.minX, sc.maxX), y: -8, vy: 0, jumped: false };
+  const sc = SC(), w = sel && sel.at === V.ci && whereIs(sel.ci);
+  if (w) { fish = { x: clamp(w.x + rand(-14, 14), 6, W - 6), y: -8, vy: 0, to: sel.ci }; sel.until = V.t + 10; }
+  else fish = { x: clamp(pet.x + rand(-40, 40), sc.minX, sc.maxX), y: -8, vy: 0, jumped: false };
   if (pet.act === 'walk') setAct(playing ? 'dance' : 'sleep');
+  updDoing();
+}
+const YUM = ['Shrimp would match my feathers. This will do.', 'Acceptable. Leave it by the window.', 'Snack accepted. Request granted.', 'Most kind. I shall eat it sideways.', 'FISH DETECTED. STORING AS JOY.', 'Still warm! Thank you.',
+  'A water creature! We will be friends. Oh. It is food.', 'Fresh! This goes in tonight\'s broth.', 'A fish? That is my neighbor. Kidding. Yum.', 'A royal tribute. Flies next time.', 'Protein! Faster drumming incoming.', 'Right on schedule. Otters love fish.',
+  'A fascinating specimen. Delicious, too.', 'Thank you. I will have it with tea.', 'It floated right to me...', 'Never seen one of these in the desert.', 'I will finish this... by Friday.'];   // one per friend, same order as CAST
+function friendCatch(ci, w) {
+  fish = null; addLove(2); burst(w.x, w.top - 2, 5, 'heart'); chime([79, 84, 88], .08);
+  if (w.g) { w.g.ex = 1; w.g.move = 'hop'; w.g.bars = 2; guestSay(w.g, YUM[ci] || 'Yum!'); } else { w.f.ex = 1; chat(ci, YUM[ci] || 'Yum!'); }
   updDoing();
 }
 function catchFish() {
@@ -2461,7 +2644,11 @@ function updatePet(dt, t) {
     if (k.type === 'fly' && k.t < k.dur * .6) { pet.h = Math.min(30, pet.h + 55 * dt); pet.vh = 0; }
     if (k.t >= k.dur) { pet.trick = null; burst(pet.x, fy - pet.h - 14, 8, 'spark'); addLove(1); updDoing(); }
   }
-  if (fish) {
+  if (fish && fish.to != null) {                         // a fish for a friend: Pip just watches it go by
+    const w = fish.at === V.ci || fish.at == null ? whereIs(fish.to) : null; fish.at = V.ci;
+    fish.vy += 120 * dt; fish.y += fish.vy * dt; if (!pet.trick) pet.face = fish.x >= pet.x ? 1 : -1;
+    if (!w) { fish = null; updDoing(); } else { fish.x += clamp(w.x - fish.x, -70 * dt, 70 * dt); if (fish.y >= w.top - 3) friendCatch(fish.to, w); }
+  } else if (fish) {
     fish.vy += 120 * dt; fish.y += fish.vy * dt;
     const dx = fish.x - pet.x;
     if (!pet.trick) { pet.face = dx >= 0 ? 1 : -1; pet.x += clamp(dx, -90 * dt, 90 * dt); }
@@ -2519,6 +2706,8 @@ function computePose(t) {
       else if (m === 'twist') { const s = Math.sin(ph * Math.PI * 2); P.sx = 1 + s * .12; P.rot = Math.sin(ph * Math.PI) * .22; P.dy = 1; P.wl = s > 0 ? .8 : .2; P.wr = s > 0 ? .2 : .8; }
       else if (m === 'nod') { P.rot = hit * .3 * pet.face; P.dy = hit; P.wl = P.wr = .05; if (hit > .5) P.eyes = 'closed'; }
       else if (m === 'flap') { P.wl = P.wr = Math.abs(Math.sin(ph * Math.PI * 4)) * 1.2; P.dy = -Math.abs(Math.sin(ph * Math.PI * 2)) * 4; P.eyes = 'happy'; }
+      else if (m === 'shimmy') { const s = Math.sin(ph * Math.PI * 4); P.dx = s * 1.5; P.rot = s * .09; P.wl = .75 + s * .25; P.wr = .75 - s * .25; P.dy = -sinb * 1.5; P.eyes = 'happy'; }
+      else if (m === 'disco') { const up = n % 2; P.wr = up ? 1.35 : .1; P.wl = up ? .1 : .9; P.rot = up ? -.1 : .1; P.dx = (up ? 2 : -2) * (1 - hit); P.dy = -hit * 2; P.sx = 1 + hit * .06; if (n % 4 === 3) P.eyes = 'happy'; }
       break;
     }
     default: break;
@@ -2532,6 +2721,13 @@ function wing(x, y, a, side, col) {
   if (side < 0) c.fillRect(-2, 0, 2, 7); else c.fillRect(0, 0, 2, 7);
   c.restore();
 }
+function drawHat(h) {                                    // closet hats, in Pip's own space: the top of the head is y = -24
+  if (h === 'party') { [['#ff5d8f', 8], ['#ffd166', 6], ['#ff5d8f', 6], ['#2de2e6', 4], ['#ff5d8f', 4], ['#ffd166', 2], ['#ff5d8f', 2]].forEach(([col, w], i) => R(-w / 2, -25 - i, w, 1, col)); R(-1, -33, 2, 2, '#fff'); }
+  else if (h === 'top') { R(-7, -25, 14, 1, '#2c2140'); R(-4, -32, 8, 7, '#3b2a55'); R(-4, -32, 8, 1, '#5d4788'); R(-3, -31, 1, 3, '#5d4788'); R(-4, -27, 8, 1, accent()); }
+  else if (h === 'prop') { R(-5, -26, 10, 2, '#3b82f6'); R(-4, -27, 8, 1, '#ef4444'); R(1, -25, 6, 1, '#facc15'); R(0, -29, 1, 2, '#e8e8f0'); if (Math.floor(V.t * (playing ? 12 : 3)) % 2) R(-4, -30, 9, 1, '#facc15'); else R(-1, -30, 3, 1, '#facc15'); }
+  else if (h === 'wizard') { R(-7, -25, 14, 1, '#3a2f8f'); R(-5, -27, 10, 2, '#4c3fb0'); R(-4, -29, 8, 2, '#4c3fb0'); R(-3, -31, 6, 2, '#4c3fb0'); R(-1, -33, 4, 2, '#4c3fb0'); R(1, -35, 3, 2, '#4c3fb0'); R(-2, -28, 1, 1, '#ffd43b'); R(1, -31, 1, 1, '#ffd43b'); R(2, -27, 1, 1, '#ffd43b'); }
+  else if (h === 'crown') { R(-5, -27, 10, 3, '#ffd43b'); R(-5, -29, 2, 2, '#ffd43b'); R(-1, -29, 2, 2, '#ffd43b'); R(3, -29, 2, 2, '#ffd43b'); R(-5, -25, 10, 1, '#e0a800'); R(-4, -26, 1, 1, '#e03131'); R(0, -26, 1, 1, '#2de2e6'); R(3, -26, 1, 1, '#e03131'); }
+}
 function drawPip(x, y, P) {
   const sc = SC(), K = '#17141f', K2 = '#3b344c', RIM = '#665c82', BL = '#f7f0e1', OR = '#ffa23a', ac = accent();
   c.save();
@@ -2539,12 +2735,12 @@ function drawPip(x, y, P) {
   if (P.pc) { c.translate(0, -11); c.rotate(P.rot); c.translate(0, 11); } else if (P.rot) c.rotate(P.rot);
   c.scale(P.face * P.sx, P.sy);
   wing(-6, -12, P.wl, -1, K2);
-  if (V.ci !== 3 && V.ci !== 5 && !sc.bright) { R(-7, -13, 14, 11, RIM); R(-6, -15, 12, 14, RIM); R(-6, -22, 12, 8, RIM); R(-5, -24, 10, 3, RIM); }   // one-pixel outline so Pip stands out in the dark
+  if ((V.ci !== 3 && V.ci !== 5 && !sc.bright) || (NIGHT[V.ci] && NK > .5)) { R(-7, -13, 14, 11, RIM); R(-6, -15, 12, 14, RIM); R(-6, -22, 12, 8, RIM); R(-5, -24, 10, 3, RIM); }   // one-pixel outline so Pip stands out in the dark
   R(-5, -2 - P.fl, 4, 2, OR); R(1, -2 - P.fr, 4, 2, OR);
   R(-6, -13, 12, 11, K); R(-5, -14, 10, 1, K); R(-5, -2, 10, 1, K);
   R(-4, -12, 8, 9, BL); R(-3, -13, 6, 1, BL); R(-3, -3, 6, 1, BL);
   R(-5, -22, 10, 8, K); R(-4, -23, 8, 1, K);
-  const acc = sc.acc, hideEyes = acc === 'shades' || acc === 'pixel';
+  const acc = pet.hat && HATLIKE.includes(sc.acc) ? null : sc.acc, hideEyes = acc === 'shades' || acc === 'pixel';
   if (!hideEyes) {
     if (P.eyes === 'closed') { R(-3, -19, 2, 1, '#fff'); R(1, -19, 2, 1, '#fff'); }
     else if (P.eyes === 'happy') { for (const ox of [-3, 1]) { R(ox, -19, 1, 1, '#fff'); R(ox + 1, -20, 1, 1, '#fff'); R(ox + 2, -19, 1, 1, '#fff'); } }
@@ -2571,6 +2767,7 @@ function drawPip(x, y, P) {
   else if (acc === 'aviator') { R(-6, -25, 12, 4, '#8a5432'); R(-5, -26, 10, 1, '#8a5432'); R(-7, -21, 2, 5, '#8a5432'); R(5, -21, 2, 5, '#8a5432'); R(-5, -25, 10, 3, '#3b2414'); R(-4, -24, 3, 2, '#a5e0ff'); R(1, -24, 3, 2, '#a5e0ff'); }
   else if (acc === 'cowboy') { R(-10, -24, 20, 1, '#7a4a2a'); R(-10, -25, 2, 1, '#7a4a2a'); R(8, -25, 2, 1, '#7a4a2a'); R(-5, -29, 10, 5, '#a06a3f'); R(-1, -29, 2, 1, '#7a4a2a'); R(-5, -25, 10, 1, '#ffd43b'); }
   else if (acc === 'beanie') { R(-6, -24, 12, 2, '#ffd43b'); R(-6, -26, 12, 2, '#38d9a9'); R(-5, -28, 10, 2, '#ff6b6b'); R(-1, -30, 2, 2, '#ffd43b'); }
+  if (pet.hat) drawHat(pet.hat);
   // props
   if (P.prop === 'keytar') { c.save(); c.rotate(-.25); R(-8, -10, 15, 4, ac); R(-7, -9, 11, 2, '#fff'); for (let i = 0; i < 5; i++) R(-6 + i * 2, -9, 1, 1, '#222'); R(7, -11, 6, 2, ac); c.restore(); }
   else if (P.prop === 'guitar') { c.save(); c.rotate(-.35); disc(-1, -7, 4, '#c27c3a'); disc(3, -7, 3, '#c27c3a'); disc(1, -7, 1.2, '#3b2414'); R(5, -8, 9, 2, '#6b4423'); R(14, -9, 2, 4, '#3b2414'); c.restore(); }
@@ -2633,6 +2830,12 @@ const STATIC = Array.from({ length: 3 }, () => {
   x.putImageData(id, 0, 0); return cnv;
 });
 const aNow = () => AC ? AC.currentTime - (AC.outputLatency || 0) : 0;
+function stageMarks(t) {                                 // on the floor, under the characters: a ring for the friend you picked, a spotlight for whoever is soloing
+  if (sel && (t > sel.until || sel.at !== V.ci || !whereIs(sel.ci))) { sel = null; updFish(); }
+  if (sel) { const w = whereIs(sel.ci); c.globalAlpha = .45 + .25 * Math.sin(t * 6); ell(w.x, w.base + 1, 12, 2.6, 0, STATIONS[sel.ci].accent); c.globalAlpha = 1; }
+  const w = B.solo != null && playing && whereIs(B.solo);
+  if (w) { c.globalAlpha = .11 + B.pulse * .05; tri(w.x, -8, w.x - 22, w.base + 2, w.x + 22, w.base + 2, '#fff'); c.globalAlpha = .42; ell(w.x, w.base + 1, 22, 3.2, 0, STATIONS[B.solo].accent); c.globalAlpha = 1; }
+}
 let lastF = performance.now() / 1000;
 function frame() {
   const t = performance.now() / 1000, dt = Math.min(.05, t - lastF); lastF = t; V.dt = dt; V.t = t;
@@ -2645,7 +2848,7 @@ function frame() {
     f.ex = Math.max(0, f.ex - dt * .6);
     updatePet(dt, t); updateGuests(dt); updParts(dt);
 
-    sc.bg(t);
+    sc.bg(t); nightPass(t); stageMarks(t);
     const fy = sc.floor(t);
     c.globalAlpha = .3; ell(pet.x, fy, 7 * (1 - Math.min(pet.h, 30) / 60), 1.6, 0, '#000'); c.globalAlpha = 1;
     f.draw(f.x, f.y(t), t, f.ex, fy);
@@ -2667,7 +2870,7 @@ function frame() {
 function drain() { const at = aNow(); while (Q.length && Q[0].t <= at) handleEv(Q.shift()); }
 function handleEv(e) {
   if (e.k === 'beat') onBeat(e);
-  else if (e.k === 'bar') { B.sec = e.sec; $('hudSec').textContent = { intro: 'Tuning in', main: 'In the groove', break: 'Breakdown', drop: 'Full vibe', jam: 'Jam session' }[e.sec]; B.choir = !!e.choir; if (e.choir && e.sec !== 'jam') $('hudSec').textContent = 'Gang harmony'; director(e); guestBar(e); if (e.sec === 'jam') updStudioHud(); }
+  else if (e.k === 'bar') { B.sec = e.sec; $('hudSec').textContent = { intro: 'Tuning in', main: 'In the groove', break: 'Breakdown', drop: 'Full vibe', jam: 'Jam session' }[e.sec]; B.choir = !!e.choir; if (e.choir && e.sec !== 'jam') $('hudSec').textContent = 'Gang harmony'; B.solo = e.solo ?? null; if (B.solo != null) { $('hudSec').textContent = CAST[B.solo].short + ' solo'; const w = whereIs(B.solo); if (w) (w.g || w.f).ex = 1; } else if (soloQ) $('hudSec').textContent = 'Solo next: ' + CAST[soloQ.ci].short; director(e); guestBar(e); if (e.sec === 'jam') updStudioHud(); }
   else if (e.k === 'key') pipKey(e.m, e.who);
   else if (e.k === 'rec') recEvent(e.on);
   else if (e.k === 'loopbar') loopBarUI(e.bi);
@@ -2682,7 +2885,7 @@ function handleEv(e) {
    UI
    ===================================================================== */
 function showScene(i) {
-  V.ci = i; V.trans = .45; fish = null; parts.length = 0;
+  V.ci = i; V.trans = .45; fish = null; parts.length = 0; B.solo = null; soloQ = null; if (sel) { sel = null; updFish(); }
   const st = STATIONS[i], sc = SCENES[i];
   pet.x = clamp(pet.x, sc.minX, sc.maxX); pet.h = 0; pet.vh = 0; pet.trick = null;
   if (playing) danceNow(4); else setAct('sleep');
@@ -2693,7 +2896,8 @@ function showScene(i) {
   $('studio').hidden = !st.studio;
   $('keysHint').innerHTML = st.studio ? STUDIO_HINT : DEFAULT_HINT;
   if (st.studio) { pet.x = 160; pet.keyX = 160; studio.anchor = null; buildPiano(); updStudioUI(); } else releaseAll();
-  $('bSave').innerHTML = st.studio ? '&#9829; Save loop' : '&#9829; Save song';
+  $('saveLbl').textContent = st.studio ? 'Save loop' : 'Save song';
+  if (st.studio && document.body.dataset.tab !== 'radio') setTab('radio', true);      // the piano lives in the Radio tab
   pet.mate = null; gangArrives();
   if (clearOf(pet.x) < 18 && !st.studio) pet.x = clearX(sc.minX + 20, sc.maxX - 20);
   toast(st.studio ? "Pip's Studio · you play!" : `${st.freq} FM · ${st.name}`);
@@ -2708,7 +2912,7 @@ function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.
 function updDoing() {
   const sc = SC(); let s;
   if (pet.trick) s = { flip: 'Backflip!', twirl: 'Twirling', fly: 'Trying to fly (penguins can\u2019t, Pip disagrees)', slide: 'Belly sliding' }[pet.trick.type];
-  else if (fish) s = 'Eyes on the fish\u2026';
+  else if (fish) s = fish.to != null ? `Watching ${CAST[fish.to].short} get a fish` : 'Eyes on the fish\u2026';
   else if (pet.eat > 0) s = 'Munching a fish';
   else s = {
     sleep: 'Snoozing by the radio', walk: 'Waddling over', vibe: 'Vibing, eyes closed',
@@ -3034,25 +3238,41 @@ function cleanLayers(l) {
 }
 function saveCrate() { store.set('lofi.crate', crate.slice(0, 200)); renderCrate(); }
 const JAM_A = ['Midnight', 'Sleepy', 'Neon', 'Cosmic', 'Sunday', 'Fuzzy', 'Golden', 'Rainy'], JAM_B = ['Jam', 'Groove', 'Tune', 'Loop', 'Waddle', 'Bop'];
+const cleanBand = g => [...new Set((Array.isArray(g) ? g : []).filter(x => Number.isInteger(x) && CAST[x]))].slice(0, 5);
+const namesOf = a => a.map(ci => CAST[ci].short).join(', ').replace(/, ([^,]*)$/, ' and $1');
+let saveLblT = 0;
+function saveSays(word, pop) {                           // the answer shows up on the button you pressed
+  const b = $('bSave'); $('saveLbl').textContent = word; clearTimeout(saveLblT);
+  if (pop) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+  saveLblT = setTimeout(() => { $('saveLbl').textContent = STATIONS[V.ci].studio ? 'Save loop' : 'Save song'; b.classList.remove('pop'); }, 1500);
+}
 function saveCurrent() {
+  const band = staying().map(g => g.ci).filter(ci => ci !== S.ci), withBand = band.length ? { g: band } : {};      // the friends who are over get saved with the song
   if (STATIONS[V.ci].studio) {
     if (!studio.layers.length) { toast('Record a loop first, then save it'); return; }
-    const e = { id: Date.now(), type: 'studio', name: `${pick(JAM_A)} ${pick(JAM_B)} #${crate.filter(x => x.type === 'studio').length + 1}`, style: studio.style, layers: packLayers(studio.layers), at: Date.now() };
+    const e = { id: Date.now(), type: 'studio', name: `${pick(JAM_A)} ${pick(JAM_B)} #${crate.filter(x => x.type === 'studio').length + 1}`, style: studio.style, layers: packLayers(studio.layers), at: Date.now(), ...withBand };
     crate.unshift(e); crateNow = { id: e.id };
   } else {
     if (!playing || S.seed == null) { toast('Turn the radio on, then save a song you like'); return; }
-    if (crate.some(x => x.type === 'radio' && x.ci === S.ci && x.seed === S.seed && (x.v || 1) === S.ver)) { toast('Already in the crate'); return; }
-    const e = { id: Date.now(), type: 'radio', v: S.ver, ci: S.ci, seed: S.seed, name: S.title, at: Date.now() };
+    if (crate.some(x => x.type === 'radio' && x.ci === S.ci && x.seed === S.seed && (x.v || 1) === S.ver)) { toast('Already in the crate'); saveSays('In the crate'); return; }
+    const e = { id: Date.now(), type: 'radio', v: S.ver, ci: S.ci, seed: S.seed, name: S.title, at: Date.now(), ...withBand };
     crate.unshift(e); crateNow = { id: e.id, seed: e.seed };
   }
-  saveCrate();
+  saveCrate(); saveSays('Saved', true); tipDone('save');
   const fy = SC().floor(V.t);
   spawn('vinyl', pet.x, fy - pet.h - 30, { vy: -18, life: 1.6 }); burst(pet.x, fy - pet.h - 24, 3, 'heart');
   if (pet.h === 0 && !pet.trick) pet.vh = 90;
   chime([72, 76, 79, 84], .06); addLove(2);
   toast(`Pip saved \u201C${crate[0].name}\u201D`);
 }
+function setBand(list) {                                 // the room becomes exactly this band. false when they are all here already
+  const cur = staying().map(g => g.ci); if (cur.length === list.length && list.every(ci => cur.includes(ci))) return false;
+  endUndo(); guests.length = 0;
+  for (const ci of list) guests.push({ ci, x: 0, tx: 0, spot: 0, face: 1, act: 'here', move: pick(CAST[ci].moves), bars: 2, ex: 0, wait: 0, icon: null, iconT: 0, said: true });
+  saveGuests(); return true;
+}
 function playEntry(e) {
+  const band = cleanBand(e.g).filter(ci => ci !== (e.type === 'radio' ? e.ci : STUDIO_I)).slice(0, maxGuests()), swap = band.length > 0 && setBand(band);
   if (e.type === 'radio') {
     crateNow = { id: e.id, seed: e.seed };
     if (!AC) { S.ci = e.ci; S.pendingSeed = e.seed; S.pendingVer = e.v || 1; if (V.ci !== e.ci) showScene(e.ci); power(true); }
@@ -3065,7 +3285,8 @@ function playEntry(e) {
     else { if (!playing) power(true); if (V.ci !== STUDIO_I || S.ci !== STUDIO_I) tune(STUDIO_I); }
     updStudioUI();
   }
-  toast(`Playing \u201C${e.name}\u201D`); renderCrate();
+  if (swap) gangArrives();
+  toast(`Playing \u201C${e.name}\u201D` + (band.length ? ` with ${namesOf(band)}` : '')); renderCrate();
 }
 function renderCrate() {
   const el = $('crateList'); el.innerHTML = '';
@@ -3078,9 +3299,10 @@ function renderCrate() {
     it.className = 'rec-item' + (crateNow && crateNow.id === e.id ? ' playing' : ''); it.style.setProperty('--c', st.accent); it.dataset.id = e.id;
     it.innerHTML = '<div class="vinyl"></div><div class="rec-meta"><b title="Tap to rename"></b><small></small></div><div class="rec-btns"><button data-a="play" aria-label="Play">&#9654;</button><button data-a="share" aria-label="Share">&#10548;</button><button data-a="del" aria-label="Remove">&#10005;</button></div>';
     it.querySelector('b').textContent = e.name;
-    it.querySelector('small').textContent = e.type === 'studio' ? `Studio jam \u00B7 ${(STYLES[e.style] || STYLES.chill).label} \u00B7 ${nL} layer${nL === 1 ? '' : 's'}` : `${st.name} \u00B7 No.${String(e.seed % 10000).padStart(4, '0')}`;
+    const nB = cleanBand(e.g).length;
+    it.querySelector('small').textContent = (e.type === 'studio' ? `Studio jam \u00B7 ${(STYLES[e.style] || STYLES.chill).label} \u00B7 ${nL} layer${nL === 1 ? '' : 's'}` : `${st.name} \u00B7 No.${String(e.seed % 10000).padStart(4, '0')}`) + (nB ? ` \u00B7 ${nB} friend${nB === 1 ? '' : 's'}` : '');
     it.querySelector('[data-a=play]').addEventListener('click', () => playEntry(e));
-    it.querySelector('[data-a=share]').addEventListener('click', () => shareEntry(e));
+    it.querySelector('[data-a=share]').addEventListener('click', ev => shareEntry(e, ev.currentTarget));
     const del = it.querySelector('[data-a=del]');
     del.addEventListener('click', () => {                // two taps to remove, no pop-up
       if (del.classList.contains('sure')) { crate.splice(crate.indexOf(e), 1); saveCrate(); return; }
@@ -3102,14 +3324,18 @@ const b64e = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').repl
 function b64d(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return decodeURIComponent(escape(atob(s))); }
 function shareCode(e) {
   const o = e.type === 'radio' ? { v: e.v || 1, t: 'r', c: e.ci, s: e.seed, n: e.name } : { v: 1, t: 's', n: e.name, y: e.style, l: e.layers };
+  const band = cleanBand(e.g); if (band.length) o.g = band;                // g: the friends who play along
   return b64e(JSON.stringify(o));
 }
 const SITE = 'https://jorshe57.github.io/lofi-fm/';      // public home of the app
 const ARTIFACT = false;                                  // make-artifact.py flips this for the Claude artifact copy
-async function shareEntry(e) {
+async function shareEntry(e, btn) {
   const url = (ARTIFACT ? SITE : location.href.split('#')[0]) + '#s=' + shareCode(e), text = `Listen to \u201C${e.name}\u201D on LO-FI.FM`;
   if (!ARTIFACT && navigator.share) { try { await navigator.share({ title: 'LO-FI.FM', text, url }); return; } catch (err) { if (err && err.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(url); toast('Link copied \u2014 send it to a friend'); }
+  try {
+    await navigator.clipboard.writeText(url); toast('Link copied \u2014 send it to a friend');
+    if (btn) { btn.textContent = 'Copied'; btn.classList.add('ok'); setTimeout(() => { btn.innerHTML = '&#10548;'; btn.classList.remove('ok'); }, 1500); }
+  }
   catch (err) {                                          // clipboard refused: show the link, ready to copy
     const it = document.querySelector(`.rec-item[data-id="${e.id}"]`); if (!it) return;
     let box = it.querySelector('.linkbox'); if (!box) { box = document.createElement('input'); box.className = 'linkbox'; box.readOnly = true; box.setAttribute('aria-label', 'Song link'); it.appendChild(box); }
@@ -3121,9 +3347,9 @@ function readShared() {
 }
 function parseCode(code) {
   try {
-    const o = JSON.parse(b64d(code)), now = Date.now();
-    if (o.t === 'r' && STATIONS[o.c] && !STATIONS[o.c].studio) return { id: now, type: 'radio', v: o.c > STUDIO_I ? 3 : o.v === 2 || o.v === 3 ? o.v : 1, ci: o.c | 0, seed: Math.abs(o.s | 0), name: String(o.n || 'a song').slice(0, 60), at: now };
-    if (o.t === 's') { const l = cleanLayers(o.l); if (l.length) return { id: now, type: 'studio', name: String(o.n || 'a jam').slice(0, 60), style: STYLES[o.y] ? o.y : 'chill', layers: l, at: now }; }
+    const o = JSON.parse(b64d(code)), now = Date.now(), band = cleanBand(o.g), withBand = band.length ? { g: band } : {};
+    if (o.t === 'r' && STATIONS[o.c] && !STATIONS[o.c].studio) return { id: now, type: 'radio', v: o.c > STUDIO_I ? 3 : o.v === 2 || o.v === 3 ? o.v : 1, ci: o.c | 0, seed: Math.abs(o.s | 0), name: String(o.n || 'a song').slice(0, 60), at: now, ...withBand };
+    if (o.t === 's') { const l = cleanLayers(o.l); if (l.length) return { id: now, type: 'studio', name: String(o.n || 'a jam').slice(0, 60), style: STYLES[o.y] ? o.y : 'chill', layers: l, at: now, ...withBand }; }
   } catch (err) {}
   return null;
 }
@@ -3138,7 +3364,8 @@ function checkShared() {
   if (playing) { playEntry(e); setTimeout(() => toast('Like it? Tap \u2665 Save to keep it'), 2400); return; }
   pendingShared = e;
   $('ovBig').textContent = `Tap to play \u201C${e.name}\u201D`;
-  $('ovSub').textContent = e.type === 'studio' ? 'a friend made this in Pip\u2019s Studio' : `a friend sent you a song from ${STATIONS[e.ci].name}`;
+  const nB = cleanBand(e.g).length;
+  $('ovSub').textContent = (e.type === 'studio' ? 'a friend made this in Pip\u2019s Studio' : `a friend sent you a song from ${STATIONS[e.ci].name}`) + (nB ? ` \u00B7 ${nB} friend${nB === 1 ? '' : 's'} play along` : '');
   const target = e.type === 'studio' ? STUDIO_I : e.ci;
   if (target !== V.ci) { S.ci = target; showScene(target); V.trans = 0; }
 }
@@ -3252,9 +3479,9 @@ function power(on) {
     setVol(true);
     if (pet.h === 0) pet.vh = 90;
     spawn('bang', pet.x + 6, SC().floor(V.t) - 34, { vy: -6, life: 1 });
-    danceNow(4);
+    danceNow(4); tipDone('power');
   } else {
-    releaseAll();
+    releaseAll(); if (sleepAt) setSleep(0, true); B.solo = null; soloQ = null;
     if (silentEl) silentEl.pause();
     if (AC) AC.suspend();
     pet.trick = null; setAct('sleep');
@@ -3279,12 +3506,59 @@ for (let i = 0; i < 16; i++) $('groove').appendChild(document.createElement('i')
 function toggleAuto() { autoDJ = !autoDJ; $('auto').classList.toggle('lit', autoDJ); toast(autoDJ ? 'Auto-DJ on · new station every song' : 'Auto-DJ off'); }
 function nextDance() {
   if (!playing) { toast('Turn the radio on first'); return; }
-  const k = (MOVES.findIndex(m => m.id === pet.move) + 1) % MOVES.length;
-  setAct('dance'); pet.move = MOVES[k].id; pet.bars = 8; updDoing(); toast(MOVES[k].name);
+  const M = openMoves(), k = (M.findIndex(m => m.id === pet.move) + 1) % M.length;
+  setAct('dance'); pet.move = M[k].id; pet.bars = 8; updDoing(); toast(M[k].name);
 }
+// sleep timer: each press picks the next length. The fade itself is written by setVol()
+function sleepUI() {
+  const b = $('bSleep'), left = sleepAt ? Math.max(0, sleepAt - Date.now()) : 0;
+  b.classList.toggle('lit', !!sleepAt); b.setAttribute('aria-pressed', !!sleepAt);
+  b.textContent = !sleepAt ? 'Sleep: off' : left > 90000 ? `Sleep ${Math.ceil(left / 60000)} min` : `Sleep ${Math.ceil(left / 1000)} s`;
+}
+function setSleep(min, keepVol) {                        // keepVol: the radio is switching off anyway, so leave the volume where the fade put it
+  clearInterval(sleepT); sleepMin = min; sleepAt = min ? Date.now() + min * 60000 : 0;
+  if (!keepVol) setVol(false); if (min) sleepT = setInterval(sleepUI, 1000); sleepUI();
+}
+function cycleSleep() {
+  if (!playing) { toast('Turn the radio on first'); return; }
+  const L = [0, 15, 30, 60], next = L[(L.indexOf(sleepMin) + 1) % L.length]; setSleep(next);
+  toast(next ? `Sleep timer \u00B7 music fades out in ${next} minutes` : 'Sleep timer off');
+}
+// phone tabs. On a wide screen every panel shows at once and this only remembers the choice
+const TABS = ['radio', 'friends', 'pip', 'crate'];
+function setTab(name, stay) {
+  if (!TABS.includes(name)) name = 'radio';
+  const was = document.body.dataset.tab; document.body.dataset.tab = name; store.set('lofi.tab', name);
+  $('tabs').style.setProperty('--i', TABS.indexOf(name));
+  $('tabs').querySelectorAll('button').forEach(b => b.setAttribute('aria-current', b.dataset.go === name));
+  if (name === 'radio' && was !== 'radio' && STATIONS[V.ci].studio) { releaseAll(); buildPiano(); }
+  if (!stay) {                                           // a new tab starts at its top, right under the picture
+    const first = [...document.querySelectorAll(`[data-tab="${name}"]`)].find(el => el.offsetParent !== null) || $('deck');
+    const top = first.getBoundingClientRect().top + window.scrollY - $('stage').offsetHeight - 16; if (window.scrollY > top) window.scrollTo(0, Math.max(0, top));
+  }
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setTab(b.dataset.go); });
+// first visit: three short tips under the picture, one at a time. Each goes away when you do the thing
+const TIPS = ['power', 'invite', 'save'];
+let tipsLeft = store.get('lofi.tips', null);
+function showTip() {
+  const el = $('tip'); if (!Array.isArray(tipsLeft) || !tipsLeft.length) { el.hidden = true; return; }
+  const phone = window.matchMedia('(max-width: 760px)').matches, what = tipsLeft[0];
+  el.hidden = false; $('tipN').textContent = `Tip ${TIPS.indexOf(what) + 1} of 3`; $('tipSkip').textContent = 'Skip tips';
+  $('tipTxt').textContent = { power: 'Tap the picture to turn the radio on.', invite: phone ? 'In Friends, tap a card to invite someone.' : 'Tap a friend\u2019s card below to invite them over.', save: phone ? 'Like a song? In Radio, tap \u2665 Save song.' : 'Like a song? Tap \u2665 Save song to keep it.' }[what];
+}
+function tipDone(what) {
+  if (!Array.isArray(tipsLeft) || !tipsLeft.includes(what)) return;
+  tipsLeft = tipsLeft.filter(x => x !== what); store.set('lofi.tips', tipsLeft);
+  if (tipsLeft.length) { showTip(); return; }
+  $('tipN').textContent = 'Nice'; $('tipTxt').textContent = 'That is the basics. Swipe the picture to change stations.'; $('tipSkip').textContent = 'Got it';
+  setTimeout(() => { $('tip').hidden = true; }, 8000);
+}
+$('tipSkip').addEventListener('click', () => { tipsLeft = []; store.set('lofi.tips', tipsLeft); $('tip').hidden = true; });
 $('power').addEventListener('click', () => playing ? power(false) : startFromOverlay());
 $('overlay').addEventListener('click', startFromOverlay);
 $('bSave').addEventListener('click', saveCurrent);
+$('bSleep').addEventListener('click', cycleSleep);
 $('songAdd').addEventListener('click', addPasted);
 $('songIn').addEventListener('keydown', e => { if (e.key === 'Enter') addPasted(); });
 $('skip').addEventListener('click', skipSong);
@@ -3297,20 +3571,53 @@ $('bTreat').addEventListener('click', tossFish);
 $('bTrick').addEventListener('click', doTrick);
 $('bDance').addEventListener('click', nextDance);
 
+// A sideways swipe changes the station (the Tune buttons do the same). Press on a friend and drag to move them.
+const artXY = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
+const guestAt = (x, y) => visible().find(g => { const gy = guestFloor(); return Math.abs(x - g.x) <= Math.min(13, friendOf(g.ci).hw + 2) && y >= gy - headTop(g.ci) - 2 && y <= gy + 4; });
+let ptr = null, noClick = 0;
+cv.addEventListener('pointerdown', e => {
+  if (e.button) return;
+  const [x, y] = artXY(e), g = guestAt(x, y);
+  ptr = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: performance.now(), g: g && g.act === 'here' ? g : null, drag: false, keys: !!SC().studio && y >= 146 && y <= 162 };
+  if (ptr.g) { try { cv.setPointerCapture(e.pointerId); } catch (err) {} }
+});
+cv.addEventListener('pointermove', e => {
+  if (!ptr || e.pointerId !== ptr.id || !ptr.g) return;
+  if (!ptr.drag && Math.abs(e.clientX - ptr.x0) < 8) return;
+  ptr.drag = true; ptr.g.drag = true; ptr.g.x = ptr.g.tx = clamp(artXY(e)[0], 10, W - 10);
+});
+function endPtr(e, cancelled) {
+  if (!ptr || e.pointerId !== ptr.id) return;
+  const p = ptr, dx = e.clientX - p.x0, dy = e.clientY - p.y0; ptr = null;
+  if (p.g) {
+    if (!p.drag) return;                                 // a plain tap: the click handler says hi
+    p.g.drag = false; p.g.ex = .6; noClick = performance.now(); land2(p.g.x);
+    if (pet.act === 'dance' && !pet.trick && !fish && Math.abs(pet.x - p.g.x) < 20) goTo(clearX(SC().minX + 10, SC().maxX - 10), () => danceNow());   // Pip makes room
+    return;
+  }
+  if (cancelled || p.keys || performance.now() - p.t0 > 700) return;
+  if (Math.abs(dx) > Math.max(36, cv.clientWidth * .1) && Math.abs(dx) > Math.abs(dy) * 1.8) { noClick = performance.now(); tune(stepCi(V.ci, dx < 0 ? 1 : -1)); }
+}
+const land2 = x => { for (let i = 0; i < 4; i++) spawn('dot', x + rand(-6, 6), guestFloor(), { vy: -rand(5, 15), vx: rand(-15, 15), life: .4, col: 'rgba(255,255,255,.6)' }); };
+cv.addEventListener('pointerup', e => endPtr(e));
+cv.addEventListener('pointercancel', e => endPtr(e, true));
+cv.addEventListener('touchmove', e => { if (ptr && ptr.g && e.cancelable) e.preventDefault(); }, { passive: false });   // holding a friend: the page must not scroll away
+
 cv.addEventListener('click', e => {
-  const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+  if (performance.now() - noClick < 400) return;         // that was a swipe or a drag, not a tap
+  const [x, y] = artXY(e);
   const sc = SC(), t = V.t, fy = sc.floor(t), f = sc.friend, fyF = f.y(t);
   if (sc.studio && y >= 148 && y <= 160 && x >= KB.x && x < KB.x + KB.n * KB.wk) { noteOn(kbHit(x, y), 'c'); setTimeout(() => noteOff('c'), 260); return; }
   if (Math.abs(x - pet.x) < 10 && y > fy - pet.h - 30 && y < fy - pet.h + 3) { doTrick(); return; }
   if (Math.abs(x - f.x) < f.hw + 2 && y > fyF - f.hh && y < fyF + 6) {
     f.ex = 1; burst(f.x, fyF - f.hh - 2, 3, 'heart');
     if (pet.friendCD <= 0) { addLove(1); pet.friendCD = .8; }
-    chat(V.ci, pick(CAST[V.ci].says)); riff(V.ci); return;
+    chat(V.ci, pick(CAST[V.ci].says)); riff(V.ci); pickFriend(V.ci); return;
   }
-  for (const g of visible()) {
-    const gf = friendOf(g.ci), gy = guestFloor(); if (Math.abs(x - g.x) > Math.min(13, gf.hw + 2) || y < gy - headTop(g.ci) - 2 || y > gy + 4) continue;
-    g.ex = 1; g.move = 'spin'; g.bars = 1; burst(g.x, gy - headTop(g.ci) - 2, 3, 'heart'); if (pet.friendCD <= 0) { addLove(1); pet.friendCD = .8; }
-    guestSay(g); riff(g.ci); return;
+  const g = guestAt(x, y);
+  if (g) {
+    const gy = guestFloor(); g.ex = 1; g.move = 'spin'; g.bars = 1; burst(g.x, gy - headTop(g.ci) - 2, 3, 'heart'); if (pet.friendCD <= 0) { addLove(1); pet.friendCD = .8; }
+    guestSay(g); riff(g.ci); pickFriend(g.ci); return;
   }
   if (y > fy - 34 && sc.studio) { burst(x, y, 6, 'spark'); return; }
   if (y > fy - 34) { goTo(x, () => { if (playing) danceNow(); else setAct('sleep'); }); return; }
@@ -3341,7 +3648,7 @@ window.addEventListener('keydown', e => {
 });
 window.addEventListener('keyup', e => { if (e.code in KEYMAP) noteOff('k' + e.code); });
 window.addEventListener('blur', () => releaseAll());
-function tick() { const d = new Date(); $('clock').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+function tick() { NK = nightNow(); const d = new Date(); $('clock').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
 tick(); setInterval(tick, 10000);
 
 
@@ -3401,7 +3708,8 @@ const DUOS = [
   [[4, 'BEEP?'], [6, 'Bloop. We understand each other.']],
   [[13, 'Your drumming is a tiny storm.'], [10, 'THANK YOU. I DRANK ALL THE TEA.']],
 ];
-const MAX_GUESTS = 4;
+const SPOT5 = [145, 152, 139, 143, 124, 154, 148, 168, 142, 157, 226, 135, 158, 147, 142, 139, 127];   // where a fifth friend stands, one per station in STATIONS order
+const spotsOf = () => [...SC().spots, SPOT5[V.ci] ?? 150];
 const guests = [];                                       // { ci, x, tx, spot, face, act: come | here | leave, move, bars, ex, wait, icon, iconT }
 const guestOf = ci => guests.find(g => g.ci === ci && g.act !== 'leave');
 const staying = () => guests.filter(g => g.act !== 'leave');
@@ -3423,34 +3731,54 @@ function placeBubble() {                                 // every frame: sit jus
 }
 function guestSay(g, text) { g.icon = pick([NOTE1, NOTE2, HEART]); g.iconT = 2.4; chat(g.ci, text || pick(CAST[g.ci].says)); }
 function freeSpot(g) {
-  const taken = visible().filter(o => o !== g && o.act !== 'leave').map(o => o.spot), sp = SC().spots;
-  return [1, 2, 0, 3].find(i => !taken.includes(i) && i < sp.length) ?? 0;
+  const taken = visible().filter(o => o !== g && o.act !== 'leave').map(o => o.spot), sp = spotsOf();
+  return [1, 2, 0, 3, 4].find(i => !taken.includes(i) && i < sp.length) ?? 0;
 }
-function seat(g) { g.spot = freeSpot(g); g.tx = SC().spots[g.spot]; }
+function seat(g) { g.spot = freeSpot(g); g.tx = spotsOf()[g.spot]; }
 function saveGuests() { store.set('lofi.guests', staying().map(g => g.ci)); }
 const metThisVisit = new Set();
 function invite(ci) {
   const st = guestOf(ci), nm = CAST[ci].short;
   if (st) { sendHome(st); toast(`${nm} waved goodbye`); }
   else if (ci === V.ci) { const f = friendOf(ci); f.ex = 1; toast(`${nm} is already here`); chat(ci, CAST[ci].home); riff(ci); return; }
-  else if (staying().length >= MAX_GUESTS) { toast('Full house! Send someone home first'); return; }
+  else if (staying().length >= maxGuests()) { fullHouse(); return; }
   else {
-    const old = guests.findIndex(g => g.ci === ci); if (old >= 0) guests.splice(old, 1);
-    const g = { ci, x: 0, tx: 0, spot: 0, face: 1, act: 'come', since: performance.now(), move: pick(CAST[ci].moves), bars: 2, ex: 0, wait: .5, icon: null, iconT: 0 };
-    guests.push(g); seat(g); g.x = g.tx < W / 2 ? -18 : W + 18;
+    bringIn(ci);
     if (!SC().studio && !pet.trick && pet.act !== 'sleep') { setAct('dance'); pet.move = 'wave'; pet.bars = 2; updDoing(); }
     spawn('bang', pet.x + 6, SC().floor(V.t) - 34, { vy: -6, life: .8 });
     toast(`Pip invited ${nm}`);
     if (!metThisVisit.has(ci)) { metThisVisit.add(ci); addLove(1); }
+    tipDone('invite');
   }
-  saveGuests(); renderCast();
+  endUndo(); saveGuests(); renderCast();
 }
+function bringIn(ci) {                                   // a friend walks in from the nearer side
+  const old = guests.findIndex(g => g.ci === ci); if (old >= 0) guests.splice(old, 1);
+  const g = { ci, x: 0, tx: 0, spot: 0, face: 1, act: 'come', since: performance.now(), move: pick(CAST[ci].moves), bars: 2, ex: 0, wait: .5, icon: null, iconT: 0 };
+  guests.push(g); seat(g); g.x = g.tx < W / 2 ? -18 : W + 18; return g;
+}
+function fullHouse() { const k = maxGuests(); toast(k < 5 ? `Full house \u00B7 a fifth spot opens at 75 \u2665` : 'Full house! Send someone home first'); }
 function sendHome(g) { if (g.ci === V.ci) { guests.splice(guests.indexOf(g), 1); return; } g.act = 'leave'; g.wait = 0; g.tx = g.x < W / 2 ? -20 : W + 20; g.icon = HEART; g.iconT = 1.2; }
 function surpriseGuest() {
-  if (staying().length >= MAX_GUESTS) { toast('Full house! Send someone home first'); return; }
+  if (staying().length >= maxGuests()) { fullHouse(); return; }
   invite(pick(CAST.map((_, i) => i).filter(i => i !== V.ci && !guestOf(i))));
 }
-function everyoneHome() { const s = staying(); if (!s.length) { toast('It is just Pip right now'); return; } s.forEach(sendHome); saveGuests(); renderCast(); toast('Everyone headed home'); }
+let undoGang = null, undoT = 0;                          // for a few seconds after "Everyone home" the same button brings them back
+function endUndo() { if (!undoGang) return; undoGang = null; clearTimeout(undoT); const b = $('bHome'); b.textContent = 'Everyone home'; b.classList.remove('undo'); }
+function everyoneHome() {
+  if (undoGang) {
+    const back = undoGang; endUndo();
+    for (const ci of back) {
+      const g = guests.find(q => q.ci === ci);
+      if (g && g.act === 'leave') { g.act = 'come'; g.since = performance.now(); g.wait = 0; g.icon = null; g.iconT = 0; seat(g); }      // turn around at the door
+      else if (!guestOf(ci) && staying().length < maxGuests()) { if (ci === V.ci) guests.push({ ci, x: 0, tx: 0, spot: 0, face: 1, act: 'here', move: 'bop', bars: 2, ex: 0, wait: 0, icon: null, iconT: 0, said: true }); else bringIn(ci).said = true; }
+    }
+    saveGuests(); renderCast(); toast('Everyone is back'); return;
+  }
+  const s = staying(); if (!s.length) { toast('It is just Pip right now'); return; }
+  undoGang = s.map(g => g.ci); s.forEach(sendHome); saveGuests(); renderCast(); toast('Everyone headed home');
+  const b = $('bHome'); b.textContent = 'Undo'; b.classList.add('undo'); undoT = setTimeout(endUndo, 6000);
+}
 let helloT = 0;
 function gangArrives() {                                 // new station: the whole gang walks in together
   for (let i = guests.length - 1; i >= 0; i--) if (guests[i].act === 'leave') guests.splice(i, 1);
@@ -3483,7 +3811,7 @@ function updateGuests(dt) {
   for (let i = guests.length - 1; i >= 0; i--) {
     const g = guests[i]; if (g.ci === V.ci) continue;
     g.ex = Math.max(0, g.ex - dt * .6); g.iconT = Math.max(0, g.iconT - dt); g.sing = Math.max(0, (g.sing || 0) - dt * 4);
-    if (g.act === 'here') { g.x += clamp(g.tx - g.x, -30 * dt, 30 * dt); if (g.move !== 'spin') g.face = g.x < 160 ? 1 : -1; if (!playing && Math.random() < dt * .25) spawn('z', g.x + 4, guestFloor() - friendOf(g.ci).hh, { vy: -8, vx: 3, life: 2 }); continue; }
+    if (g.act === 'here') { if (!g.drag) g.x += clamp(g.tx - g.x, -30 * dt, 30 * dt); if (g.move !== 'spin') g.face = g.x < 160 ? 1 : -1; if (!playing && Math.random() < dt * .25) spawn('z', g.x + 4, guestFloor() - friendOf(g.ci).hh, { vy: -8, vx: 3, life: 2 }); continue; }
     if (g.wait > 0) { g.wait -= dt; continue; }
     const dx = g.tx - g.x, sp = 62 * CAST[g.ci].pace * dt; g.face = dx >= 0 ? 1 : -1;
     if (Math.abs(dx) <= sp) {
@@ -3501,7 +3829,7 @@ function drawGuest(g, t) {
   let dx = 0, dy = 0, rot = 0, sx = 1, sy = 1, face = g.face * CAST[g.ci].dir;
   if (g.act !== 'here') { const w = t * 11 + g.ci; dy = -Math.abs(Math.sin(w)) * 2; rot = Math.sin(w) * .08; }
   else if (playing) {
-    const m = B.sec === 'drop' ? (n % 16 < 8 ? 'hop' : g.move) : B.choir ? 'sway' : g.move;      // big finish: everybody jumps together
+    const m = B.solo != null ? (B.solo === g.ci ? 'hop' : 'sway') : B.sec === 'drop' ? (n % 16 < 8 ? 'hop' : g.move) : B.choir ? 'sway' : g.move;      // solo: the others sway and listen. Big finish: everybody jumps together
     if (m === 'bop') { dy = -sinb * 2.5; sy = 1 - hit * .1; sx = 1 + hit * .08; }
     else if (m === 'sway') { dx = Math.sin(ph * Math.PI / 2) * 3; rot = Math.sin(ph * Math.PI / 2) * .09; }
     else if (m === 'hop') { dy = -sinb * 7; sy = 1 + sinb * .05 - hit * .1; }
@@ -3514,6 +3842,7 @@ function drawGuest(g, t) {
     const amp = CAST[g.ci].amp; dy = dy * amp - (g.sing || 0) * 1.5; dx *= amp; sy += (g.sing || 0) * .05;
   } else sy = 1 + Math.sin(t * 1.6 + g.ci) * .012;
   if (sc.float) dy += Math.sin(t * 1.5 + g.ci) * 2;
+  if (g.drag) { dx = 0; dy = -5; rot = Math.sin(t * 9) * .06; }           // picked up
   const x = Math.round(g.x + dx), y = Math.round(base + dy);
   c.globalAlpha = .28; ell(g.x + dx, base, Math.min(10, f.hw) * (hover ? .8 : 1), 1.6, 0, '#000'); c.globalAlpha = 1;
   c.save(); c.translate(x, y); if (rot) c.rotate(rot); c.scale(face * sx, sy);
@@ -3547,10 +3876,12 @@ ORDER.forEach(ci => {
 });
 function renderCast() {
   const k = staying().length, crew = staying().filter(g => g.ci !== V.ci); $('band').textContent = !gangOn ? 'Friends are just listening right now.' : crew.length ? 'Playing along: ' + crew.map(g => `${CAST[g.ci].short} (${CAST[g.ci].role})`).join(', ') + '.' : 'Invite friends and they play along, then harmonize on the chorus.';
-  $('hangCount').textContent = k ? `${k} of ${MAX_GUESTS} guests` : `Room for ${MAX_GUESTS}`;
+  const max = maxGuests(), full = k >= max;
+  $('hangCount').textContent = full ? `${k} of ${max} \u00B7 full` : k ? `${k} of ${max} guests` : `Room for ${max}`;
+  for (const id of ['bSurprise', 'bInvite']) $(id).classList.toggle('off', full);
   palEls.forEach((b, ci) => {
-    const g = guestOf(ci), host = ci === V.ci; b.classList.toggle('in', !!g); b.classList.toggle('host', host && !g); b.setAttribute('aria-pressed', !!g);
-    b.lastChild.textContent = host ? 'Lives here' : g ? (g.act === 'come' ? 'On the way' : 'Hanging out') : 'Invite';
+    const g = guestOf(ci), host = ci === V.ci, shut = full && !g && !host; b.classList.toggle('in', !!g); b.classList.toggle('host', host && !g); b.classList.toggle('full', shut); b.setAttribute('aria-pressed', !!g);
+    b.lastChild.textContent = host ? 'Lives here' : g ? (g.act === 'come' ? 'On the way' : 'Hanging out') : shut ? 'Full' : 'Invite';
     b.setAttribute('aria-label', `${friendOf(ci).name}, ${CAST[ci].trait}, ${b.lastChild.textContent}`);
   });
 }
@@ -3560,9 +3891,14 @@ $('bHome').addEventListener('click', everyoneHome);
 function gangUI() { const b = $('bGang'); b.textContent = 'Friends play along: ' + (gangOn ? 'on' : 'off'); b.setAttribute('aria-pressed', gangOn); b.classList.toggle('lit', gangOn); }
 $('bGang').addEventListener('click', () => { gangOn = !gangOn; store.set('lofi.gang', gangOn); gangUI(); renderCast(); toast(gangOn ? 'Friends join in on the next bar' : 'Friends are just listening'); });
 gangUI();
-for (const ci of [...new Set([].concat(store.get('lofi.guests', [])))].filter(i => CAST[i]).slice(0, MAX_GUESTS)) guests.push({ ci, x: 0, tx: 0, spot: 0, face: 1, act: 'here', move: 'bop', bars: 2, ex: 0, wait: 0, icon: null, iconT: 0, said: true });
+$('gvol').value = gangVol;
+$('gvol').addEventListener('input', () => { gangVol = parseFloat($('gvol').value); store.set('lofi.gangvol', gangVol); });
+for (const ci of [...new Set([].concat(store.get('lofi.guests', [])))].filter(i => CAST[i]).slice(0, maxGuests())) guests.push({ ci, x: 0, tx: 0, spot: 0, face: 1, act: 'here', move: 'bop', bars: 2, ex: 0, wait: 0, icon: null, iconT: 0, said: true });
 
-addLove(0); updGroove();
+buildCloset(); addLove(0); updGroove(); updFish(); sleepUI();
+setTab(store.get('lofi.tab', 'radio'), true);
+if (!Array.isArray(tipsLeft)) { tipsLeft = pet.love > 0 || crate.length || guests.length ? [] : TIPS.slice(); store.set('lofi.tips', tipsLeft); }
+showTip();
 showScene(0); V.trans = 0; clearTimeout(toastT); $('toast').classList.remove('show');
 setNP(pick(STATIONS[0].titles), 0);
 renderCrate(); checkShared(); clearTimeout(toastT); $('toast').classList.remove('show');
@@ -3570,7 +3906,8 @@ if (!ARTIFACT && 'serviceWorker' in navigator && (location.protocol === 'https:'
 requestAnimationFrame(frame);
 
 window.__lofi = { S, B, V, pet, Q, errs, parts, tune, power, tossFish, doTrick, nextDance, STATIONS, SCENES, studio, noteOn, noteOff, pipSolo, toggleRec, crate, saveCurrent, compose, compose3, POOLS3, swingStep, nearestStep, skipSong, shareCode, readShared, parseCode, playEntry, shareEntry,
-  computePose, CAST, DUOS, speak, bubble, harmonize, guests, invite, surpriseGuest, everyoneHome, portraits, stepCi, ORDER, riff, addPasted, toggleTape, get playing() { return playing; }, get AC() { return AC; }, get fish() { return fish; }, get analyser() { return analyser; } };
+  computePose, CAST, DUOS, speak, bubble, harmonize, guests, invite, surpriseGuest, everyoneHome, portraits, stepCi, ORDER, riff, addPasted, toggleTape, setTab, askSolo, pickFriend, whereIs, tipDone, setSleep, cycleSleep, setVol, UNLOCKS, MOVES, setHat, addLove, maxGuests, setBand, cleanBand, saveGuests, renderCast, playSolo, readCell, NIGHT, SPOT5, endPtr,
+  night(k) { nightForce = k; NK = nightNow(); return NK; }, get soloQ() { return soloQ; }, get sel() { return sel; }, get sleepAt() { return sleepAt; }, get master() { return master; }, get tips() { return tipsLeft; }, get gangVol() { return gangVol; }, get playing() { return playing; }, get AC() { return AC; }, get fish() { return fish; }, get analyser() { return analyser; } };
 })();
 </script>
 </body>
