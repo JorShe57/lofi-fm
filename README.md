@@ -42,9 +42,10 @@ Don't edit the pools or the order of random draws in an existing recipe, or ever
 
 ## Where saved data lives
 
-- Saved songs (the crate), studio loops, Pip's love count and settings live in each phone's `localStorage`. They stay on that device and browser.
+- Saved songs (the crate), studio loops, Pip's love count and settings live in each phone's `localStorage`. They stay on that device and browser. So do stickers (`lofi.stickers`), room decorations (`lofi.decor`), friend hearts (`lofi.bonds`), the mixer (`lofi.mix`), today's goals (`lofi.daily`) and whether the tour was seen (`lofi.intro`).
 - **Sharing needs no server.** A share link has the whole song encoded after `#s=`. A radio song is a station plus a random seed, about 80 characters. A studio loop is its notes, usually a few hundred characters. If friends were over when the song was saved, they ride along as `g` (their station numbers) and walk in when the song is played.
-- Tapes (recorded audio) stay in memory until the page is closed. Save or share them before closing.
+- Tapes (recorded audio) and postcards (pictures) stay in memory until the page is closed. Save or share them before closing.
+- A studio loop can carry its own drum beat: `beat` in the crate, `b` in a share link (three rows of 16 steps for kick, snare and hat).
 
 ## Phone notes
 
@@ -58,20 +59,37 @@ The scene is 320 x 180 pixel art. `present()` samples an oversized painting once
 
 ## Adding a station or character
 
-Add the new station at the **end** of `STATIONS`, `SCENES`, `CAST`, `POOLS3` and `MIX3`, in the same order. Saved songs remember a station by its position, so never insert or reorder. `ORDER` keeps the Studio last on the dial.
+Add the new station at the **end** of `STATIONS`, `SCENES`, `CAST`, `POOLS3`, `MIX3`, `SPOTS` and `FAV`, in the same order. Saved songs remember a station by its position, so never insert or reorder. `ORDER` keeps the Studio last on the dial.
 
 - `SCENES[i].friend` is the character who lives there. `spots` are the four places guests stand. Add one more number to `SPOT5` for the fifth guest (unlocked at 75 love), and one line to `YUM` for what the character says when they get a fish.
 - `CAST[i]` holds a character's name, personality (`trait`, lines, favorite `moves`, walking `pace`, dance size `amp`) and music (`inst`, `role`, `reg` = lowest note, `part` = a two-bar rhythm where digits are steps up the current chord and `-` holds). `DUOS` holds lines two friends trade.
 - `chat(ci, text)` makes a character talk: it fills the panel and shows a speech bubble above them (`placeBubble()`), one speaker at a time.
 - `gangPlays()` adds guests on top of any song without using its random draws, so saved songs don't change.
 - `askSolo(ci)` queues a two-bar solo for a character (tapping them in the picture does this). `playSolo()` writes it with `Math.random` only, so it never touches a song's own random draws.
+- `SPOTS[i]` lists the three things to tap in a room: a name, a box in the picture (`b`, or a function of time for things that move) and what happens (`go`). Each is one sticker. `FAV[i]` is the room that character likes best; it must not be their own.
+- A duet is `startDuet(a, b)`: a four-bar solo the two trade bar by bar (`soloQ.duet`).
 - While a character is a guest, `AWAY` is true: their draw function should skip bulky props and must not call `spawn()`.
 
 ## Around the music
 
-- **Phone layout.** Under 760 px wide the picture sticks to the top (`.stage`) and the panels become four tabs. Each panel carries `data-tab="radio|friends|pip|crate"`; `setTab()` switches. On wide screens every panel shows.
-- **The picture.** `pointerdown/move/up` on the canvas handle swipes (change station) and dragging a guest; the `click` handler handles taps. A tap on a character picks them (`pickFriend`): they solo, and the next fish goes to them.
+- **Phone layout.** Under 760 px wide the picture sticks to the top (`.stage`) and the panels become five tabs. Each panel carries `data-tab="radio|dj|friends|pip|crate"` (more than one is allowed, as on the pads); `setTab()` switches. On wide screens every panel shows.
+- **The picture.** `pointerdown/move/up` on the canvas handle swipes (change station), dragging a guest (onto another one starts a duet), dragging a decoration, flicking the fish, rubbing Pip, press-and-hold (tape stop) and, with a mouse, dragging up or down (tone). The `click` handler handles taps: a decoration, a room spot, a character (`pickFriend`: they solo, and the next fish goes to them), or the beat (`beatTap`).
 - **Love unlocks.** `UNLOCKS` lists what each love level opens: hats (`drawHat`, worn through Pip's closet), dances (also in `MOVES` with a `need`), and the fifth guest spot (`maxGuests()`).
 - **After dark.** `NIGHT` gives the daylight rooms (Bossa Beach, Zen Garden, Cloud Nine) a night version by the clock: a tint, stars, and what should still glow. Every other room is already set at night.
 - **Sleep timer.** `setSleep(minutes)` sets the time; `setVol()` writes the 30 second fade onto the audio clock so it still happens when a phone slows the page down.
-- **First visit.** `TIPS` are three one-line tips under the picture. Each disappears when the listener does it; `lofi.tips` in `localStorage` remembers what is left.
+- **First visit.** `SLIDES` is the tour: seven slides, each with a picture painted by the room code itself (`introShot`). It opens once (`lofi.intro` holds `INTRO_V`; raise that number to show it to everybody again) and Guide in the header reopens it. While it is open the rest of the page is inert and the keyboard belongs to it.
+
+## Playing with it
+
+None of this touches a song's own random draws, so saved songs stay the same.
+
+- **Mixer.** Every part plays through its own volume (`sess.part`: kick, hats + snare, bass, chords, melody). `setMix()` moves it at once and remembers it.
+- **DJ booth.** `djDrop()`, `djBreak()` and `djFill()` set `djOver`, which swaps the section from the next bar; `tapeStop()` slides the whole mix down through a delay line; `setFilter()` is the muffle/bright control. All of it sits after the music, on the way to the speakers.
+- **Pads.** `padHit(i)` plays a note of the current chord (`chordAt`), and after a pause `padAnswer()` has the host or a guest answer the phrase.
+- **Tap to the beat.** `beatTap()` scores a tap against the beat clock; a streak makes everybody dance bigger (`tapB.boost`).
+- **Beat maker.** In Pip's Studio, `studio.beat` replaces the backing's drums (`effStation`).
+- **Decorations.** `DECOR` lists what love can buy. Spending never lowers `pet.love`; the wallet is love minus what is placed (`wallet()`), and putting a thing away gives it back.
+- **Fish and pats.** `tossFish()` puts a fish in hand; `throwFish()` lets it fly and whoever is nearest goes for it. `patPip()` is the rub.
+- **Friendships.** `bond(ci, n)` adds hearts; `RANKS` names the levels. `wishTick()` now and then has a guest ask for something (a room, a fish, a solo, a duet); `wish()` grants it.
+- **Goals.** `GOALS` and `GOAL_SETS`: three a day, picked from the date. `goal(id)` counts.
+- **Postcards.** `postcard()` copies the picture as painted and adds the song's name; the artifact copy saves it through Claude's download feature, like tapes.
