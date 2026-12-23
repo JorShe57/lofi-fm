@@ -33,7 +33,9 @@ css += """
 css = ''.join(ch if ord(ch) < 128 else '-' for ch in css)
 to_js = lambda s: ''.join(ch if ord(ch) < 128 else ''.join('\\u%04x' % int.from_bytes(ch.encode('utf-16-be')[i:i + 2], 'big') for i in range(0, len(ch.encode('utf-16-be')), 2)) for ch in s)
 to_html = lambda s: ''.join(ch if ord(ch) < 128 else f'&#{ord(ch)};' for ch in s)
-page = f'<title>{to_html(title)}</title>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<style>{css}</style>\n{to_html(body).strip()}\n<script>{to_js(js)}</script>\n'
+# what Claude's search shows for this page: what it is and what you do in it, under 600 characters, no names of people
+SEARCH = 'LO-FI.FM is a pixel-art lo-fi radio that makes up its own music live on the page. Pick one of 17 stations, each a small room with its own sound, and Pip the penguin dances along while friends drop by to play solos and harmonies. It has a DJ booth, a mixer, a studio keyboard with a beat grid, stickers to find and a record crate for saved songs. A cozy generative music toy: part lofi beats player, part virtual pet.'
+page = f'<title>{to_html(title)}</title>\n<meta name="claude:search" content="{SEARCH}">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<style>{css}</style>\n{to_html(body).strip()}\n<script>{to_js(js)}</script>\n'
 
 problems = [p for p in (r'\bconfirm\(', r'\bprompt\(', r'\balert\(', r'<link\b', r'<iframe\b', r'src="http', r'manifest\.webmanifest') if re.search(p, page)]
 assert not problems, f'not allowed in an artifact: {problems}'

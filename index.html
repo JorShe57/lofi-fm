@@ -250,7 +250,7 @@
     .bmc { height: 40px; }                                 /* narrow on a phone, so at least tall enough for a thumb */
     .brand { font-size: 18px; letter-spacing: 4px; }
     .tv { padding: 8px; border-radius: 18px; margin-left: auto; margin-right: auto;
-      max-width: max(70%, calc((100vh - 494px) * 16 / 9 + 16px)); max-width: max(70%, calc((100dvh - 494px) * 16 / 9 + 16px)); }   /* on a short screen the picture gives a little, so the buttons under it still fit */
+      max-width: max(70%, calc((100vh - 438px) * 16 / 9 + 16px)); max-width: max(70%, calc((100dvh - 438px) * 16 / 9 + 16px)); }   /* on a short screen the picture gives a little, so the buttons under it still fit */
     .crt { border-radius: 10px; }
     .hud { left: 10px; right: 10px; top: 8px; }
     .hud .sec { font-size: 9px; letter-spacing: 1px; padding: 5px 7px; }
@@ -371,18 +371,6 @@
   .bm.off .bmc.on { background: rgba(255,255,255,.42); }
   @media (max-width: 760px) { .bmgrid { grid-template-columns: 30px repeat(16, minmax(0, 1fr)); gap: 2px; } .bmgrid span { font-size: 9px; letter-spacing: 0; } .bmc[data-s="4"], .bmc[data-s="8"], .bmc[data-s="12"] { margin-left: 3px; } }
 
-  /* play-along pads, right under the picture */
-  .pads { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 10px; touch-action: none; }
-  .pads[hidden] { display: none; }
-  .pad { position: relative; min-height: 46px; padding: 0; border-radius: 10px; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; touch-action: none; -webkit-user-select: none; user-select: none; }
-  .pad::before { content: ''; position: absolute; inset: 0; background: var(--hot); opacity: calc(.08 + var(--b, 0) * .2); transition: opacity .12s linear; }
-  .pad.hit::before { opacity: .95; transition: none; }
-  .pad.echo::before { background: var(--c, #fff); opacity: .85; transition: none; }
-  .pad i { position: relative; display: block; width: 26%; max-width: 46px; border-radius: 3px 3px 0 0; background: var(--hot); opacity: .75; }
-  .pad.hit i, .pad.echo i { background: #17111c; opacity: 1; }
-  .pad kbd { position: absolute; left: 7px; top: 6px; margin: 0; }
-  .pad:active { transform: scale(.96); }
-  @media (prefers-reduced-motion: reduce) { .pad::before { transition: none; } }
 
   /* DJ booth: live moves and the mixer. Nothing here is saved with a song */
   .djmoves { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
@@ -464,9 +452,9 @@
   /* wider than a phone. The picture leaves room for what sits under it, the sections stand in two columns (the music, then Pip's world),
      and what is inside them is laid out for a narrow column */
   @media (min-width: 761px) {
-    body { --cut: 575px; }                                 /* everything on the first screen but the picture itself */
+    body { --cut: 519px; }                                 /* everything on the first screen but the picture itself */
     body.in-studio { --cut: 835px; }
-    .tv, .pads, .piano { max-width: max(360px, calc((100vh - var(--cut)) * 16 / 9 + 32px)); margin-left: auto; margin-right: auto; }
+    .tv, .piano { max-width: max(360px, calc((100vh - var(--cut)) * 16 / 9 + 32px)); margin-left: auto; margin-right: auto; }
     .transport { padding: 10px; gap: 8px; }
     .transport button { padding: 8px 9px; letter-spacing: 1px; }
     .transport kbd { margin-right: 4px; }
@@ -494,7 +482,7 @@
     .deck .bmc[data-s="4"], .deck .bmc[data-s="8"], .deck .bmc[data-s="12"] { margin-left: 3px; }
   }
   @media (min-width: 761px) and (hover: hover) and (pointer: fine) {      /* with a mouse the bars can be slimmer, which leaves more for the picture */
-    body { --cut: 539px; } body.in-studio { --cut: 779px; }
+    body { --cut: 483px; } body.in-studio { --cut: 779px; }
     .deck, .dcol { gap: 6px; } .deck .fbtn { min-height: 38px; padding-top: 4px; padding-bottom: 4px; }
   }
   @media (min-width: 761px) and (max-width: 1250px) { .transport kbd, .recbar kbd, .recbar .lw, .recbar .cap.oct { display: none; } }      /* not much room beside the picture: the Keys button lists these anyway */
@@ -504,17 +492,16 @@
   @media (min-width: 820px) and (min-height: 560px) and (orientation: landscape) {
     @supports (width: 1cqw) {
       html, body { height: 100%; }
-      body { --below: 56px; height: 100vh; height: 100dvh; min-height: 0; padding: 12px 16px 14px; overflow: hidden;
-        --lw: min(100vw - 396px, calc((100vh - 313px) * 16 / 9 + 32px));       /* the picture's column: as wide as the window's height can use, leaving the controls at least 350 */
+      body { height: 100vh; height: 100dvh; min-height: 0; padding: 12px 16px 14px; overflow: hidden;
+        --lw: min(100vw - 396px, calc((100vh - 257px) * 16 / 9 + 32px));       /* the picture's column: as wide as the window's height can use, leaving the controls at least 350 */
         --rail: min(520px, calc(100vw - 46px - var(--lw))); }
-      body.in-studio { --below: 0px; }
       .app { width: calc(var(--lw) + 14px + var(--rail)); height: 100%; display: grid; grid-template-columns: var(--lw) var(--rail);
-        grid-template-rows: auto minmax(0, calc((var(--lw) - 32px) * 9 / 16 + 61px + var(--below))) auto auto auto minmax(0, 1fr);       /* the picture's row is as tall as the picture wants, or whatever is left */
+        grid-template-rows: auto minmax(0, calc((var(--lw) - 32px) * 9 / 16 + 61px)) auto auto auto minmax(0, 1fr);       /* the picture's row is as tall as the picture wants, or whatever is left */
         grid-template-areas: "top top" "stage rail" "piano rail" "rec rail" "trans rail" ". rail"; gap: 0 14px; }
       .top { grid-area: top; margin: 0 0 10px; }
       .stage { grid-area: stage; container-type: size; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-        --tvw: min(100cqw, calc((100cqh - 61px - var(--below)) * 16 / 9 + 32px)); }
-      .tv, .pads { width: var(--tvw); max-width: none; margin-left: 0; margin-right: 0; flex: none; }
+        --tvw: min(100cqw, calc((100cqh - 61px) * 16 / 9 + 32px)); }
+      .tv { width: var(--tvw); max-width: none; margin-left: 0; margin-right: 0; flex: none; }
       .piano { grid-area: piano; margin: 10px 0 0; max-width: none; height: clamp(92px, 15vh, 140px); }
       .recbar { grid-area: rec; margin: 8px 0 0; max-width: none; }
       .dcol { display: contents; }
@@ -569,13 +556,6 @@
       <div class="np" id="np">Now playing: <b>&mdash;</b></div>
       <canvas id="eq" width="200" height="22"></canvas>
     </div>
-  </div>
-  <div class="pads" id="pads" data-tab="radio dj" role="group" aria-label="Play-along pads, always in key">
-    <button class="pad" data-i="0" aria-label="Pad 1, lowest note"><kbd>Z</kbd><i style="height:9px"></i></button>
-    <button class="pad" data-i="1" aria-label="Pad 2"><kbd>X</kbd><i style="height:15px"></i></button>
-    <button class="pad" data-i="2" aria-label="Pad 3"><kbd>C</kbd><i style="height:21px"></i></button>
-    <button class="pad" data-i="3" aria-label="Pad 4"><kbd>V</kbd><i style="height:27px"></i></button>
-    <button class="pad" data-i="4" aria-label="Pad 5, highest note"><kbd>B</kbd><i style="height:33px"></i></button>
   </div>
   </div>
 
@@ -737,7 +717,7 @@
 
   <div class="keys" id="keysHint">
     <kbd>Space</kbd>power &nbsp; <kbd>&larr;</kbd><kbd>&rarr;</kbd>tune &nbsp; <kbd>1</kbd>&ndash;<kbd>0</kbd><kbd>&minus;</kbd>stations &nbsp;
-    <kbd>T</kbd>fish &nbsp; <kbd>K</kbd>trick &nbsp; <kbd>D</kbd>next dance &nbsp; <kbd>N</kbd>new song &nbsp; <kbd>A</kbd>auto-dj &nbsp; <kbd>G</kbd>surprise guest &nbsp; <kbd>Z</kbd><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd><kbd>B</kbd>pads &nbsp; <kbd>P</kbd>postcard<br>
+    <kbd>T</kbd>fish &nbsp; <kbd>K</kbd>trick &nbsp; <kbd>D</kbd>next dance &nbsp; <kbd>N</kbd>new song &nbsp; <kbd>A</kbd>auto-dj &nbsp; <kbd>G</kbd>surprise guest &nbsp; <kbd>P</kbd>postcard<br>
     click on the beat for groove &middot; hold the picture for a tape stop &middot; drag up or down for the tone &middot; drag sideways to change stations<br>
     flick the fish &middot; rub Pip for a pat &middot; click a friend for a solo, drag one onto another for a duet &middot; click things in the room to find stickers
   </div>
@@ -998,6 +978,11 @@ function beatObj(o) { const b = o && cleanBeat([o.k, o.s, o.h]); return b ? { on
    AUDIO ENGINE (no noise beds — everything you hear is music)
    ===================================================================== */
 let AC = null, master, dly, dlyFb, revIn, analyser, outTap, hatBuf, noiseBuf, pulseWave, ui, stBus, sess = null, timer = null;
+let tickW = null, lastRun = 0, slow = 0;                 // the worker that ticks the scheduler (false = none here), when the scheduler last ran, and how far apart its runs have been coming (seconds)
+const gaps = [];                                          // the last few waits between scheduler runs
+let clockT = -1, clockAt = 0, healAt = 0, heals = 0;     // the audio clock as last seen and when it last moved; when we last nudged a stuck engine and how often we rebuilt it
+let outBuf = null, outAt = 0, outBad = 0, rebuiltAt = 0; // a look at what leaves the speakers: the samples, when we last looked, how many looks in a row were broken; when the engine was last rebuilt
+let sick = false;                                        // the radio is on but its audio clock has stood still for a while, whatever we asked of it: the next tap or key press builds a new engine
 let playing = false, autoDJ = false;
 const Q = [];                                  // visual events, synced to audio clock
 const S = { ci: 0, bar: 0, nextBar: 0, motif: null, title: '' };
@@ -1839,11 +1824,65 @@ function pushTitle(t) {
   do { tt = pick(st.titles); } while (tt === S.title && st.titles.length > 1);
   S.title = tt; Q.push({ t, k: 'title', text: tt, ci: S.ci }); Q.sort((a, z) => a.t - z.t);
 }
+/* Keeping time when the browser slows this page down. Browsers stretch a page's timers once it is in the background, in a hidden pane or
+   frame, or on a phone with the screen off, and they do not always say so (document.hidden can stay false). Written only .4 s ahead, the
+   music then falls behind and whole bars go missing. So: a worker does the ticking where it can (its timer is not slowed the same way), the
+   plain timer stays as a backup, and the scheduler measures how far apart its own runs really are and writes that much further ahead. */
+const TICK_SRC = 'let t=0;onmessage=e=>{clearInterval(t);if(e.data)t=setInterval(()=>postMessage(0),100)}';
+function ticks(on) {
+  if (on && !timer) timer = setInterval(scheduler, 80);
+  if (on && tickW === null) {
+    try { tickW = new Worker(URL.createObjectURL(new Blob([TICK_SRC], { type: 'text/javascript' }))); tickW.onmessage = () => scheduler(); tickW.onerror = e => { if (e && e.preventDefault) e.preventDefault(); tickW = false; }; }
+    catch (e) { tickW = false; }
+  }
+  if (tickW) tickW.postMessage(on ? 1 : 0);
+  if (on) { lastRun = 0; slow = 0; gaps.length = 0; clockT = -1; clockAt = performance.now(); outBad = 0; }
+}
+function badOutput() {                                   // true = what reaches the speakers is not a number. One such sample (a voice that went wrong, a browser fault) stays in the echo and the filters for good:
+  try {                                                   // every sample after it is broken too, so the radio is silent while its clock and its picture carry on, and pause and play change nothing
+    if (!outBuf || outBuf.length !== analyser.fftSize) outBuf = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(outBuf);
+    for (let i = 0; i < outBuf.length; i += 8) if (outBuf[i] - outBuf[i] !== 0) return true;
+  } catch (e) {}
+  return false;
+}
+function watchClock(ms, gap) {                           // true = the engine was rebuilt just now. A radio that is on but whose audio clock stands still is asked to carry on, and after a few seconds gets a fresh engine; so does one whose output is broken
+  const t = AC.currentTime;
+  const active = !navigator.userActivation || navigator.userActivation.hasBeenActive;      // without a tap or a key press no browser will start sound, so a new engine would not help
+  if (ms - rebuiltAt > 300000) heals = 0;                 // at most three rebuilds in five minutes, so a fault that comes straight back cannot restart the song forever
+  if (ms - outAt > 500) {
+    outAt = ms; outBad = badOutput() ? outBad + 1 : 0;
+    if (outBad >= 2 && active && heals < 3) { heals++; rebuildAudio(); return true; }
+  }
+  if (t !== clockT || gap > 2) { clockT = t; clockAt = ms; sick = false; return false; }      // after a long silence from our own ticks (the computer slept, the page was frozen) start counting afresh
+  const stuck = ms - clockAt; if (stuck > 2500) sick = true;
+  if (stuck < 900 || ms - healAt < 900) return false;
+  healAt = ms;
+  if (stuck > 3500 && !document.hidden && active && heals < 3) { heals++; rebuildAudio(); return true; }
+  try { const p = AC.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  return false;
+}
+function rebuildAudio() {                                // a fresh sound engine; the song starts over from its top
+  const old = AC, seed = S.seed, ver = S.ver;
+  try { if (tape) tape.rec.stop(); } catch (e) {}
+  tapeDest = null; releaseAll(); studio.held.clear();
+  if (tapeOn) { tapeOn = false; clearTimeout(tapeT); document.querySelector('.crt').classList.remove('stopped'); $('bStop').classList.remove('lit'); }
+  sess = null; djOver = null; soloQ = null; Q.length = 0;
+  try { const p = old.close(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  initAudio(); setFilter(djF);
+  startStation(S.ci, AC.currentTime + .12, seed, ver); B.lastT = S.nextBar;
+  setVol(true); lastRun = 0; slow = 0; gaps.length = 0; clockT = -1; clockAt = rebuiltAt = performance.now(); outBad = 0; sick = false;
+  toast('The sound had stopped \u00B7 restarted it');
+}
 function scheduler() {
   if (!AC || !playing) return;
+  const ms = performance.now(), gap = lastRun ? Math.min(60, (ms - lastRun) / 1000) : 0; lastRun = ms;
+  gaps.push(gap); if (gaps.length > 6) gaps.shift();
+  slow = gaps.length > 1 ? [...gaps].sort((a, z) => z - a)[1] : 0;      // the second longest of the last six waits: slow ticks count once they repeat, one long pause (the computer slept) does not
+  if (watchClock(ms, gap)) return;
   drain();                                     // keep state moving even if the tab is in the background
   if (sleepAt && Date.now() >= sleepAt) { setSleep(0, true); power(false); toast('Sleep timer done \u00B7 good night'); return; }
-  const ahead = document.hidden ? 2.5 : .4;    // background timers are throttled, so schedule further ahead
+  const ahead = Math.min(30, Math.max(document.hidden ? 2.5 : .4, slow * 2 + .25));       // normally .4 s; as far as the ticks are slow, when they are
   const late = AC.currentTime - S.nextBar;      // if the phone froze us past a bar line, rejoin on the next one instead of cramming late notes together
   if (late > .03) { const n = Math.ceil((late + .05) * songSt().bpm / 240); S.nextBar += n * 240 / songSt().bpm; S.bar += n; }
   while (S.nextBar < AC.currentTime + ahead) {
@@ -3350,7 +3389,6 @@ function handleEv(e) {
     if (e.what === 'drop') { toast('Drop!'); burst(W / 2, 70, 34, 'conf'); if (pet.h === 0 && !pet.trick) pet.vh = 110; SC().friend.ex = 1; for (const g of visible()) g.ex = 1; }
     else burst(pet.x, fy - 22, 8, 'spark');
   }
-  else if (e.k === 'pad') flashPad(e.i, 'echo', STATIONS[e.ci].accent);
   else if (e.k === 'key') pipKey(e.m, e.who);
   else if (e.k === 'rec') recEvent(e.on);
   else if (e.k === 'loopbar') loopBarUI(e.bi);
@@ -3373,7 +3411,7 @@ function showScene(i) {
   root.setProperty('--hot', st.accent); root.setProperty('--glow', hexA(st.accent, .32));
   $('hudFreq').textContent = st.freq; $('hudName').textContent = st.name;
   document.querySelectorAll('.st').forEach(b => { const on = +b.dataset.ci === i; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  $('studio').hidden = !st.studio; $('piano').hidden = !st.studio; $('recbar').hidden = !st.studio; $('pads').hidden = !!st.studio; document.body.classList.toggle('in-studio', !!st.studio); padPhrase = [];
+  $('studio').hidden = !st.studio; $('piano').hidden = !st.studio; $('recbar').hidden = !st.studio; document.body.classList.toggle('in-studio', !!st.studio);
   $('stNow').innerHTML = st.studio ? 'Pip\u2019s Studio' : `<b>${st.freq}</b>${st.name}`;
   $('keysHint').innerHTML = st.studio ? STUDIO_HINT : DEFAULT_HINT;
   if (st.studio) { pet.x = 160; pet.keyX = 160; studio.anchor = null; buildPiano(); updStudioUI(); } else releaseAll();
@@ -4048,7 +4086,13 @@ function mediaMeta(title, ci) {
 if ('mediaSession' in navigator) {
   for (const [a, f] of [['play', () => power(true)], ['pause', () => power(false)], ['nexttrack', () => tune(stepCi(V.ci, 1))], ['previoustrack', () => tune(stepCi(V.ci, -1))]]) { try { navigator.mediaSession.setActionHandler(a, f); } catch (e) {} }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && playing && AC && AC.state !== 'running') AC.resume(); if (playing) scheduler(); });
+const wake = () => {                                     // runs on every touch and key press while the radio is on
+  if (!playing || !AC) return;
+  if (sick && performance.now() - rebuiltAt > 3000) { rebuildAudio(); return; }
+  if (AC.state !== 'running') { try { const p = AC.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); if (playing) scheduler(); });
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'keydown']) document.addEventListener(ev, wake, true);      // a phone only lets sound start again from a touch, and counts the finger lifting, not landing
 let rsT = 0; window.addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (STATIONS[V.ci].studio) { releaseAll(); buildPiano(); } }, 200); });
 
 function power(on) {
@@ -4059,16 +4103,18 @@ function power(on) {
     if (!AC) {
       initAudio();
       startStation(S.ci, AC.currentTime + .12, S.pendingSeed, S.pendingVer); S.pendingSeed = null; B.lastT = S.nextBar;
-      timer = setInterval(scheduler, 80);
-    } else AC.resume();
-    setVol(true);
+    } else if (sick || AC.state === 'closed' || AC.state === 'interrupted') rebuildAudio();      // it was dead when it was paused. A phone only lets sound start from a touch, and this press is one, so the new engine is made right now
+    else { const p = AC.resume(); if (p && p.catch) p.catch(() => {}); }
+    heals = 0; ticks(true);
+    setVol(true); scheduler();                             // write the next bar right now instead of waiting for a tick that a slowed-down page may not get for a while
     if (pet.h === 0) pet.vh = 90;
     spawn('bang', pet.x + 6, SC().floor(V.t) - 34, { vy: -6, life: 1 });
     danceNow(4); visitRoom(V.ci);
   } else {
     releaseAll(); tapeStop(false); djOver = null; if (sleepAt) setSleep(0, true); B.solo = null; B.duet = null; soloQ = null;
     if (silentEl) silentEl.pause();
-    if (AC) AC.suspend();
+    ticks(false);
+    if (AC) { const p = AC.suspend(); if (p && p.catch) p.catch(() => {}); }
     pet.trick = null; setAct('sleep');
     $('hudSec').textContent = 'Standby';
   }
@@ -4323,7 +4369,7 @@ function moveDecor(it, x, y) { const D = DECOR[it.k]; it.x = clamp(x, D.w / 2 + 
 function tapDecor(it) {
   const D = DECOR[it.k], b = decBox(it); it.pop = 1; burst(it.x, b[1] + 2, 3, 'spark');
   if (it.k === 'lamp') { it.off = !it.off; saveDecor(); ting('bell', [it.off ? 0 : 4]); toast(it.off ? 'Lamp off' : 'Lamp on'); }
-  else if (it.k === 'boombox') { ting(padInst(), [0, 2, 4, 2]); toast('Boombox \u00B7 drag it where you like'); }
+  else if (it.k === 'boombox') { ting(roomInst(), [0, 2, 4, 2]); toast('Boombox \u00B7 drag it where you like'); }
   else toast(`${D.name} \u00B7 drag it where you like`);
 }
 function drawDecor(t, dt) {
@@ -4430,57 +4476,17 @@ function stickUI() {
 }
 
 /* =====================================================================
-   PLAY ALONG: five pads that always fit the chord, a friend who answers your phrase, and tapping the picture in time
+   PLAY ALONG: tapping the picture in time
    ===================================================================== */
-const padEls = [...$('pads').querySelectorAll('.pad')], PADKEYS = ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB'], lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let padPhrase = [], padAnsT = 0, padBusy = 0, padPulse = -1;
+const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const curCh = () => B.ch || (chT.length ? chT[chT.length - 1].ch : S.song && S.song.bars ? S.song.bars[0].ch : effStation(S.ci).prog[0]);
-const padInst = () => { const st = songSt(); return st.lead && INST[st.lead.inst] ? st.lead.inst : 'bell'; };
-function flashPad(i, cls, col) { const el = padEls[i]; if (!el) return; if (col) el.style.setProperty('--c', col); el.classList.add(cls); setTimeout(() => el.classList.remove(cls), 170); }
-function padHit(i) {
-  if (STATIONS[V.ci].studio) return;
-  if (!playing || !AC) { toast('Turn the radio on, then play along'); return; }
-  const inst = padInst(), now = AC.currentTime, m = chordStack(curCh(), 64, 5)[i];
-  if (m == null) return;
-  INST[inst](ui, now + .004, m, .5, 1.05 * (LEADV[inst] || 1), (i - 2) * .14);
-  flashPad(i, 'hit');
-  padPhrase.push({ i, t: now }); if (padPhrase.length > 12) padPhrase.shift();
-  clearTimeout(padAnsT); padAnsT = setTimeout(padAnswer, 950);
-  spawn('note', 28 + i * 64 + rand(-5, 5), H - 12, { vy: -24, vx: rand(-4, 4), life: 1.2, spr: Math.random() < .5 ? NOTE1 : NOTE2 });
-  beatTap(null); goal('pads');
-}
-function padAnswer() {                                   // you played a little phrase and stopped: someone in the room plays it back their own way
-  if (!AC || !playing || STATIONS[V.ci].studio || V.ci !== S.ci) return;
-  const now = AC.currentTime; if (now < padBusy) { padPhrase = []; return; }
-  const ph = padPhrase.filter(p => now - p.t < 6).slice(-8); padPhrase = [];
-  if (ph.length < 2) return;
-  const ci = pick([V.ci, ...visible().filter(g => g.act === 'here').map(g => g.ci)]), inst = CAST[ci].inst, st = songSt(), step = 15 / st.bpm, beat = step * 4;
-  const mode = pick(['echo', 'up', 'mirror', 'reverse']); let idx = ph.map(p => p.i);
-  if (mode === 'up') idx = idx.map(i => Math.min(4, i + 1)); else if (mode === 'mirror') idx = idx.map(i => 4 - i); else if (mode === 'reverse') idx.reverse();
-  const t0 = ph[0].t, sc = Math.min(1, 2.6 / Math.max(.01, ph[ph.length - 1].t - t0)), start = S.nextBar + Math.ceil((now + .14 - S.nextBar) / beat - 1e-6) * beat;
-  const qs = ph.map(p => Math.round((p.t - t0) * sc / step)); for (let k = 1; k < qs.length; k++) if (qs[k] <= qs[k - 1]) qs[k] = qs[k - 1] + 1;
-  let end = start;
-  qs.forEach((q, k) => {
-    const t = start + q * step, m = chordStack(chordAt(t) || curCh(), CAST[ci].reg, 5)[idx[k]], dur = k < qs.length - 1 ? Math.min(.6, (qs[k + 1] - q) * step) : .8;
-    if (m == null) return;
-    INST[inst](ui, Math.max(t - (LAG[inst] || 0), AC.currentTime), m, dur, .95 * Math.max(gangVol, .6) * (LEADV[inst] || 1), 0);
-    Q.push({ t, k: 'sing', ci, m }, { t, k: 'pad', i: idx[k], ci }); end = t + dur;
-  });
-  Q.sort((a, z) => a.t - z.t); padBusy = end;
-  const say = pick({ echo: ['Like this?', 'Got it!'], up: ['A bit higher!', 'Up we go.'], mirror: ['Upside down!', 'Flip it.'], reverse: ['Now backwards!', 'Rewind!'] }[mode]);
-  const g = guestOf(ci); if (g && ci !== V.ci) guestSay(g, say); else { friendOf(ci).ex = .8; chat(ci, say); }
-  bond(ci, 1);
-}
-$('pads').addEventListener('pointerdown', e => { const b = e.target.closest('.pad'); if (!b || e.button) return; e.preventDefault(); padHit(+b.dataset.i); });
-$('pads').addEventListener('click', e => { const b = e.target.closest('.pad'); if (b && e.detail === 0) padHit(+b.dataset.i); });      // keyboard only: fingers and mice already played on the way down
-$('pads').addEventListener('contextmenu', e => e.preventDefault());
-// Tap the picture (or a pad) on the beat: the groove meter fills faster, the lights pulse, and everybody dances bigger
+const roomInst = () => { const st = songSt(); return st.lead && INST[st.lead.inst] ? st.lead.inst : 'bell'; };
+// Tap the picture on the beat: the groove meter fills faster, the lights pulse, and everybody dances bigger
 const tapB = { streak: 0, boost: 0, glow: 0, last: -9 };
-function beatTap(pt) {                                   // pt: where you tapped the picture, or null for a pad. true = that was on the beat
+function beatTap(pt) {                                   // pt: where you tapped the picture. true = that was on the beat
   if (!AC || !playing || tapeOn) return false;
   const d = B.dur || .6, ph = (((aNow() - B.lastT) / d) % 1 + 1) % 1, late = ph * d, early = (1 - ph) * d;
-  const ok = late < .15 || early < .09 || (!pt && Math.abs(ph - .5) * d < .09);       // pads may also land on the "and"
-  if (!ok) { if (pt) tapB.streak = 0; return false; }
+  if (late >= .15 && early >= .09) { tapB.streak = 0; return false; }
   tapB.streak++; tapB.boost = Math.min(1, tapB.boost + .14); tapB.glow = 1; tapB.last = V.t;
   addGroove(.03 + Math.min(tapB.streak, 10) * .004); goal('beat');
   if (pt) {
@@ -4494,7 +4500,6 @@ function beatTap(pt) {                                   // pt: where you tapped
 function tapFrame(dt) {                                  // every frame, right after the background
   if (tapB.glow > 0) { c.globalAlpha = tapB.glow * .13; R(0, 0, W, H, accent()); c.globalAlpha = 1; tapB.glow = Math.max(0, tapB.glow - dt * 3.2); }
   const idle = V.t - tapB.last; if (idle > 1.6) { tapB.boost = Math.max(0, tapB.boost - dt * .3); if (idle > 2.4) tapB.streak = 0; }
-  const pb = playing && !lessMotion ? Math.round(B.hit * 8) / 8 : 0; if (pb !== padPulse) { padPulse = pb; $('pads').style.setProperty('--b', pb); }
 }
 
 // A sideways swipe changes the station (the Tune buttons do the same). Press on a friend and drag to move them.
@@ -4598,7 +4603,6 @@ cv.addEventListener('click', e => {
 window.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || introOpen) return;
   const tag = e.target.tagName; if (tag === 'INPUT' && e.target.type !== 'range') return;      // typing a name or link
-  if (!STATIONS[V.ci].studio && PADKEYS.includes(e.code)) { if (!e.repeat) padHit(PADKEYS.indexOf(e.code)); return; }
   if (STATIONS[V.ci].studio && tag !== 'INPUT') {
     if (e.code in KEYMAP) { e.preventDefault(); if (!e.repeat) noteOn(studio.oct + KEYMAP[e.code], 'k' + e.code); return; }
     if (e.code === 'KeyZ') { shiftOct(-1); return; }
@@ -4943,11 +4947,11 @@ for (const ci of [...new Set([].concat(store.get('lofi.guests', [])))].filter(i 
 
 /* ---- TODAY'S GOALS: three small things to do, new every day (picked from the date, so everyone gets the same three). Each pays a little love. */
 const GOALS = {
-  beat: ['Tap the picture on the beat 16 times', 16], pads: ['Play 12 notes on the pads', 12], dj: ['Try a DJ move', 1], groove: ['Fill the groove meter', 1], beatmaker: ['Write a beat in Pip\u2019s Studio', 4],
+  beat: ['Tap the picture on the beat 16 times', 16], dj: ['Try a DJ move', 1], groove: ['Fill the groove meter', 1], beatmaker: ['Write a beat in Pip\u2019s Studio', 4],
   invite: ['Invite two friends over', 2], solo: ['Ask a friend for a solo', 1], duet: ['Start a duet', 1], fish: ['Feed three fish', 3], air: ['Flick a fish and have it caught in the air', 1],
   rooms: ['Visit three rooms', 3], sticker: ['Find a new sticker', 1], spot: ['Tap four things in the picture', 4], decor: ['Put something new in a room', 1], card: ['Make a postcard', 1], save: ['Save a song you like', 1], pet: ['Give Pip a good pat', 1], trick: ['Get three tricks out of Pip', 3],
 };
-const GOAL_SETS = [['beat', 'pads', 'dj', 'groove', 'beatmaker'], ['invite', 'solo', 'duet', 'fish', 'air'], ['rooms', 'sticker', 'spot', 'decor', 'card', 'save', 'pet', 'trick']];
+const GOAL_SETS = [['beat', 'dj', 'groove', 'beatmaker'], ['invite', 'solo', 'duet', 'fish', 'air'], ['rooms', 'sticker', 'spot', 'decor', 'card', 'save', 'pet', 'trick']];
 const dayKey = () => { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
 function newDay() {
   const d0 = dayKey(), was = store.get('lofi.daily', null);
@@ -4994,13 +4998,9 @@ const SLIDES = [
   { t: 'Tune around', lead: 'A rainy window, a ramen alley, a night train, a far-off planet. Every station is a place.',
     li: ['Swipe the picture sideways, or use the Tune buttons, to change stations.', 'Like a song? Save it to the crate and send the link to a friend.', 'Auto-DJ wanders for you, and the sleep timer fades it out.'],
     pic(x) { [1, 7, 11, 6].forEach((ci, i) => { introShot(ci, { pip: false }); x.drawImage(grab(0, 18, 320, 150, 1), (i % 2) * 320, (i >> 1) * 150); }); x.fillStyle = '#0c0911'; x.fillRect(318, 0, 4, 300); x.fillRect(0, 148, 640, 4); } },
-  { t: 'Play along', lead: 'You can\u2019t play a wrong note here.',
-    li: ['The five pads under the picture are always in key. Play a few notes and a friend answers.', 'Tap the picture on the beat and everyone dances bigger.', 'Pip\u2019s Studio has a full keyboard and a grid for writing your own beat.'],
-    pic(x) {
-      introShot(4); x.drawImage(grab(0, 36, 320, 150, 2), 0, 0);
-      const ac = STATIONS[4].accent; x.fillStyle = '#0c0911'; x.fillRect(0, 254, 640, 46);
-      for (let i = 0; i < 5; i++) { const px = 12 + i * 125; x.fillStyle = '#241c2c'; x.fillRect(px, 260, 116, 34); x.fillStyle = ac; x.globalAlpha = i === 2 ? 1 : .5; x.fillRect(px + 30, 290 - 8 - i * 4, 56, 8 + i * 4); x.globalAlpha = 1; if (i === 2) { x.strokeStyle = ac; x.lineWidth = 4; x.strokeRect(px + 2, 262, 112, 30); } }
-    } },
+  { t: 'Play along', lead: 'Join in with whatever is playing.',
+    li: ['Tap the picture on the beat and everyone dances bigger.', 'Pip\u2019s Studio has a full keyboard and a grid for writing your own beat.', 'In the Studio, play a little phrase and pause, and Pip answers.'],
+    pic(x) { introShot(4); x.drawImage(grab(0, 18, 320, 150, 2), 0, 0); } },
   { t: 'Be the DJ', lead: 'The DJ booth lets you steer the song while it plays.',
     li: ['Drop, Breakdown and Fill change the song on the next bar.', 'Press and hold the picture for a tape stop.', 'The mixer sets how loud the kick, the hats, the bass, the chords and the melody are.'],
     pic(x) { introShot(2); x.drawImage(grab(0, 18, 320, 150, 2), 0, 0); } },
@@ -5152,9 +5152,9 @@ renderCrate(); checkShared(); clearTimeout(toastT); $('toast').classList.remove(
 if (!ARTIFACT && 'serviceWorker' in navigator && (location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(location.hostname))) navigator.serviceWorker.register('sw.js').catch(() => {});
 requestAnimationFrame(frame);
 
-window.__lofi = { FOLDS, setFold, fitRail, railNeed, layout, foldsLayout, postcard, big, FAV, RANKS, bonds, bond, startDuet, wishTick, endWish, favCheck, get wishNow() { return wishNow; }, setWishAt(v) { wishAt = v; }, goal, GOALS, newDay, throwFish, lobFish, patPip, get daily() { return daily; }, DECOR, decor, buyDecor, putAway, decorAt, wallet, shopUI, SPOTS, stickers, spotAt, tapSpot, spotLit, stickUI, callUfo, sceneShot, grab, giveTreat, get ufo() { return ufo; }, bmSet, bmUI, cleanBeat, effStation, padHit, padAnswer, beatTap, tapB, chordAt, chT, get padPhrase() { return padPhrase; }, MX, setMix, setFilter, tapeStop, djDrop, djBreak, djFill, barEdge, get djOver() { return djOver; }, get tapeOn() { return tapeOn; }, get sess() { return sess; }, get nodes() { return { djLP, djHP, djDry, djWet, djTape }; }, S, B, V, pet, Q, errs, parts, tune, power, tossFish, doTrick, nextDance, STATIONS, SCENES, studio, noteOn, noteOff, pipSolo, toggleRec, crate, saveCurrent, compose, compose3, POOLS3, swingStep, nearestStep, skipSong, shareCode, readShared, parseCode, playEntry, shareEntry,
+window.__lofi = { FOLDS, setFold, fitRail, railNeed, layout, foldsLayout, postcard, big, FAV, RANKS, bonds, bond, startDuet, wishTick, endWish, favCheck, get wishNow() { return wishNow; }, setWishAt(v) { wishAt = v; }, goal, GOALS, newDay, throwFish, lobFish, patPip, get daily() { return daily; }, DECOR, decor, buyDecor, putAway, decorAt, wallet, shopUI, SPOTS, stickers, spotAt, tapSpot, spotLit, stickUI, callUfo, sceneShot, grab, giveTreat, get ufo() { return ufo; }, bmSet, bmUI, cleanBeat, effStation, beatTap, tapB, chordAt, chT, MX, setMix, setFilter, tapeStop, djDrop, djBreak, djFill, barEdge, get djOver() { return djOver; }, get tapeOn() { return tapeOn; }, get sess() { return sess; }, get nodes() { return { djLP, djHP, djDry, djWet, djTape }; }, S, B, V, pet, Q, errs, parts, tune, power, tossFish, doTrick, nextDance, STATIONS, SCENES, studio, noteOn, noteOff, pipSolo, toggleRec, crate, saveCurrent, compose, compose3, POOLS3, swingStep, nearestStep, skipSong, shareCode, readShared, parseCode, playEntry, shareEntry,
   computePose, CAST, DUOS, speak, bubble, harmonize, guests, invite, surpriseGuest, everyoneHome, portraits, stepCi, ORDER, riff, addPasted, toggleTape, setTab, askSolo, pickFriend, whereIs, setSleep, cycleSleep, setVol, UNLOCKS, MOVES, setHat, addLove, maxGuests, setBand, cleanBand, saveGuests, renderCast, playSolo, readCell, NIGHT, SPOT5, endPtr,
-  night(k) { nightForce = k; NK = nightNow(); return NK; }, get soloQ() { return soloQ; }, get sel() { return sel; }, get sleepAt() { return sleepAt; }, get master() { return master; }, openIntro, closeIntro, get introOpen() { return introOpen; }, get gangVol() { return gangVol; }, get playing() { return playing; }, get AC() { return AC; }, get fish() { return fish; }, get analyser() { return analyser; } };
+  night(k) { nightForce = k; NK = nightNow(); return NK; }, get soloQ() { return soloQ; }, get sel() { return sel; }, get sleepAt() { return sleepAt; }, get master() { return master; }, openIntro, closeIntro, get introOpen() { return introOpen; }, get gangVol() { return gangVol; }, get playing() { return playing; }, get AC() { return AC; }, get engine() { return { worker: !!tickW, slow, heals, sick, state: AC ? AC.state : null }; }, get fish() { return fish; }, get analyser() { return analyser; } };
 })();
 </script>
 </body>
