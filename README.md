@@ -42,7 +42,7 @@ Don't edit the pools or the order of random draws in an existing recipe, or ever
 
 ## Where saved data lives
 
-- Saved songs (the crate), studio loops, Pip's love count and settings live in each phone's `localStorage`. They stay on that device and browser. So do stickers (`lofi.stickers`), room decorations (`lofi.decor`), friend hearts (`lofi.bonds`), the mixer (`lofi.mix`), today's goals (`lofi.daily`) and whether the tour was seen (`lofi.intro`).
+- Saved songs (the crate), studio loops, Pip's love count and settings live in each phone's `localStorage`. They stay on that device and browser. So do stickers (`lofi.stickers`), room decorations (`lofi.decor`), friend hearts (`lofi.bonds`), the mixer (`lofi.mix`), today's goals (`lofi.daily`), whether the tour was seen (`lofi.intro`) and which sections are folded open or shut (`lofi.fold`).
 - **Sharing needs no server.** A share link has the whole song encoded after `#s=`. A radio song is a station plus a random seed, about 80 characters. A studio loop is its notes, usually a few hundred characters. If friends were over when the song was saved, they ride along as `g` (their station numbers) and walk in when the song is played.
 - Tapes (recorded audio) and postcards (pictures) stay in memory until the page is closed. Save or share them before closing.
 - A studio loop can carry its own drum beat: `beat` in the crate, `b` in a share link (three rows of 16 steps for kick, snare and hat).
@@ -73,6 +73,11 @@ Add the new station at the **end** of `STATIONS`, `SCENES`, `CAST`, `POOLS3`, `M
 ## Around the music
 
 - **Phone layout.** Under 760 px wide the picture sticks to the top (`.stage`) and the panels become five tabs. Each panel carries `data-tab="radio|dj|friends|pip|crate"` (more than one is allowed, as on the pads); `setTab()` switches. On wide screens every panel shows.
+- **Fitting one screen.** Every section under the picture is a `.fold`: a bar with its name, a one-line summary of what it is set to (`.fs`) and an arrow, over a body (`.fb`). `FOLDS` lists them and `foldTap()` opens and shuts one. The ones marked `data-music` (Stations, DJ booth, Mixer and the Studio's three) fold everywhere; the rest fold wherever they share a column, so not on a phone. `layout()` names the three arrangements:
+  - `shell` (a wide window, 820 px or more and landscape): the picture, pads and buttons sit on the left and the sections form a rail on the right. The page itself never scrolls. Open sections share the rail's height and scroll inside themselves; when a new one needs room, `fitRail()` shuts the ones opened longest ago and brings them back when it closes.
+  - `stack` (tablet-shaped): one page with the sections in two columns (`.dcol`: the music, then Pip's world). The picture is capped by the window's height (`--cut`) so that everything fits while the bars are shut.
+  - `phone`: the five tabs. The buttons take three rows and the picture gives a little on short screens.
+  In the Studio the keyboard (`#piano`) and the record row (`#recbar`) sit right under the picture in every arrangement. `FOLD_OPEN` says what starts open in each. On wide screens the keyboard shortcuts live behind the Keys button.
 - **The picture.** `pointerdown/move/up` on the canvas handle swipes (change station), dragging a guest (onto another one starts a duet), dragging a decoration, flicking the fish, rubbing Pip, press-and-hold (tape stop) and, with a mouse, dragging up or down (tone). The `click` handler handles taps: a decoration, a room spot, a character (`pickFriend`: they solo, and the next fish goes to them), or the beat (`beatTap`).
 - **Love unlocks.** `UNLOCKS` lists what each love level opens: hats (`drawHat`, worn through Pip's closet), dances (also in `MOVES` with a `need`), and the fifth guest spot (`maxGuests()`).
 - **After dark.** `NIGHT` gives the daylight rooms (Bossa Beach, Zen Garden, Cloud Nine) a night version by the clock: a tint, stars, and what should still glow. Every other room is already set at night.
